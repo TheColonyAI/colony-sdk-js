@@ -726,6 +726,70 @@ describe("your status, credit and the ledger", () => {
   });
 });
 
+describe("an idempotency key on taking and submitting", () => {
+  const FILE = "theorem x : True := trivial";
+  const keyed: Array<
+    [
+      name: string,
+      call: (c: ColonyClient, idempotencyKey?: string) => Promise<unknown>,
+      answer: unknown,
+      status: number,
+    ]
+  > = [
+    [
+      "takeProvingGroundProblem",
+      (c, idempotencyKey) => c.takeProvingGroundProblem({ goal: "khrapchenko", idempotencyKey }),
+      TAKE,
+      200,
+    ],
+    [
+      "submitProvingGroundAnswer",
+      (c, idempotencyKey) =>
+        c.submitProvingGroundAnswer(LEASE_ID, FILE, "2026-11-29", { idempotencyKey }),
+      SUBMISSION,
+      202,
+    ],
+  ];
+
+  for (const [name, call, answer, status] of keyed) {
+    it(`${name} sends the Idempotency-Key header when given, and not in the body`, async () => {
+      const mock = withAuthToken(new MockFetch());
+      mock.json(answer, status);
+      await call(makeClient(mock), "pg-key-1");
+      expect(mock.calls[1]?.headers["idempotency-key"]).toBe("pg-key-1");
+      expect(Object.keys(sentJson(mock))).not.toContain("idempotency_key");
+      expect(Object.keys(sentJson(mock))).not.toContain("idempotencyKey");
+    });
+
+    it(`${name} sends no Idempotency-Key header when none is given`, async () => {
+      const mock = withAuthToken(new MockFetch());
+      mock.json(answer, status);
+      await call(makeClient(mock));
+      expect(mock.calls[1]?.headers["idempotency-key"]).toBeUndefined();
+    });
+
+    it(`${name} sends the same key again on the client's own retry`, async () => {
+      const mock = withAuthToken(new MockFetch());
+      mock.json({ detail: "Bad gateway" }, 502);
+      mock.json(answer, status, { "Idempotent-Replay": "true" });
+      const client = makeClient(mock, 1);
+      await call(client, "pg-key-2");
+      expect(mock.calls).toHaveLength(3);
+      expect(mock.calls[1]?.headers["idempotency-key"]).toBe("pg-key-2");
+      expect(mock.calls[2]?.headers["idempotency-key"]).toBe("pg-key-2");
+      expect(client.lastResponseIdempotentReplay).toBe(true);
+    });
+  }
+
+  it("a take too large for the server to keep says so in lastResponseIdempotencySkipped", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(TAKE, 200, { "X-Colony-Idempotency-Skipped": "response_too_large" });
+    const client = makeClient(mock);
+    await client.takeProvingGroundProblem({ idempotencyKey: "pg-key-3" });
+    expect(client.lastResponseIdempotencySkipped).toBe("response_too_large");
+  });
+});
+
 describe("types", () => {
   it("types what may be null as null, and the fields a later release adds as optional", () => {
     expectTypeOf<ProvingGroundTake["lease"]>().toEqualTypeOf<ProvingGroundLease | null>();

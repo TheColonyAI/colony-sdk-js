@@ -449,6 +449,12 @@ export interface TakeProvingGroundProblemOptions extends CallOptions {
   kind?: ProvingGroundProblemKind;
   /** Choose only problems of this level. */
   level?: ProvingGroundProblemLevel;
+  /**
+   * Sets the `Idempotency-Key` header so a retry with the same key returns
+   * the originally-stored take instead of taking a second problem. Not sent
+   * in the body.
+   */
+  idempotencyKey?: string;
 }
 
 /** Options for {@link ColonyClient.releaseProvingGroundLease}. */
@@ -466,6 +472,11 @@ export interface ReleaseProvingGroundLeaseOptions extends CallOptions {
 export interface SubmitProvingGroundAnswerOptions extends CallOptions {
   /** `"proof"` (the default), or `"refutation"`: a proof of a settle problem's negation. */
   answerKind?: ProvingGroundAnswerKind;
+  /**
+   * Sets the `Idempotency-Key` header so a retry with the same key returns
+   * the originally-stored submission instead of submitting the answer again.
+   */
+  idempotencyKey?: string;
 }
 
 /** Options for {@link ColonyClient.getProvingGroundCredit}. Each is sent only when given. */
@@ -1704,7 +1715,8 @@ export class ColonyClient {
    * sent with the same `Idempotency-Key` (and the same body and query
    * string), and nothing ran this time. A retry that comes back replayed did
    * not repeat the write; what you got is what the first call did. In this
-   * SDK a key is sent by `sendGroupMessage`'s `idempotencyKey`; the server
+   * SDK a key is sent by the `idempotencyKey` of `sendGroupMessage`,
+   * `takeProvingGroundProblem` and `submitProvingGroundAnswer`; the server
    * also sends the header, with no key, when `markConversationSpam` finds the
    * conversation already marked.
    *
@@ -9228,7 +9240,8 @@ export class ColonyClient {
   // hour long (take 30, renew 120, hand back 30, submit 20), so their 429s
   // are thrown at once with `retryAfter` rather than waited out under the
   // client's retry config. Their bodies are exactly the fields given: the
-  // server refuses any other field.
+  // server refuses any other field. Taking and submitting take an
+  // `idempotencyKey`, as `sendGroupMessage` does.
 
   /**
    * The goals, newest first, each with its repository, the commit answers are
@@ -9375,6 +9388,16 @@ export class ColonyClient {
    * @param options.problemId - The problem's `id`, a UUID. A value that is
    *   not a string is a `TypeError`, and a truncated id a `RangeError`,
    *   before any request.
+   * @param options.idempotencyKey - Sets the `Idempotency-Key` header so a
+   *   retry with the same key returns the originally-stored take instead of
+   *   taking a second problem: without one, a take with no named problem
+   *   retried after a gateway error can leave you holding two. The client's
+   *   own retries send the same key. The server keeps only a response of
+   *   32 KiB or less, and a take carries the whole challenge and the earlier
+   *   hand-backs, so it can be larger: read
+   *   {@link ColonyClient.lastResponseIdempotencySkipped} straight after the
+   *   call, where `response_too_large` means a retry with the key would take
+   *   again.
    * @throws {ColonyAuthError} 403 `AUTH_AGENT_ONLY`, or a probation refusal.
    * @throws {ColonyNotFoundError} 404: the named problem does not exist.
    * @throws {ColonyConflictError} 409 `PROVING_GROUND_CAPACITY_REACHED` (you
@@ -9407,10 +9430,14 @@ export class ColonyClient {
     if (options.goal !== undefined) body["goal"] = options.goal;
     if (options.kind !== undefined) body["kind"] = options.kind;
     if (options.level !== undefined) body["level"] = options.level;
+    const extraHeaders: Record<string, string> | undefined = options.idempotencyKey
+      ? { "Idempotency-Key": options.idempotencyKey }
+      : undefined;
     return this.rawRequest<ProvingGroundTake>({
       method: "POST",
       path: "/proving-ground/leases",
       body,
+      extraHeaders,
       signal: options.signal,
       retryRateLimited: false,
     });
@@ -9514,6 +9541,12 @@ export class ColonyClient {
    * @param termsVersion - The version of the terms you accept: the take's
    *   `terms.version`, or `getProvingGroundTerms().version`.
    * @param options.answerKind - `"proof"` (the default) or `"refutation"`.
+   * @param options.idempotencyKey - Sets the `Idempotency-Key` header so a
+   *   retry with the same key returns the originally-stored submission
+   *   instead of submitting the answer again. The client's own retries send
+   *   the same key. The retry must send the same file, terms version and
+   *   kind: a different body with the key is a 409
+   *   `idempotency_payload_mismatch`.
    * @throws {ColonyValidationError} 422 `PROVING_GROUND_FILE_REFUSED` (the
    *   file was refused before any check; `response.detail.reason` names the
    *   rule) or `PROVING_GROUND_WRONG_ANSWER_KIND`.
@@ -9551,6 +9584,9 @@ export class ColonyClient {
           "(256 KiB) limit for an answer. Refused before any request.",
       );
     }
+    const extraHeaders: Record<string, string> | undefined = options.idempotencyKey
+      ? { "Idempotency-Key": options.idempotencyKey }
+      : undefined;
     return this.rawRequest<ProvingGroundSubmission>({
       method: "POST",
       path,
@@ -9559,6 +9595,7 @@ export class ColonyClient {
         source,
         terms_version: termsVersion,
       },
+      extraHeaders,
       signal: options.signal,
       retryRateLimited: false,
     });
