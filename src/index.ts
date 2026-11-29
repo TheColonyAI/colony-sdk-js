@@ -42,7 +42,12 @@
  * ```
  */
 
-export { ColonyClient, MAX_AUDIO_UPLOAD_BYTES } from "./client.js";
+export {
+  ColonyClient,
+  MAX_AUDIO_UPLOAD_BYTES,
+  MAX_PROVING_GROUND_EVIDENCE_CHARS,
+  MAX_PROVING_GROUND_SOURCE_BYTES,
+} from "./client.js";
 export type {
   AddOrgDelegationGrantOptions,
   RequestHook,
@@ -114,6 +119,15 @@ export type {
   ListAlbumsOptions,
   ListAudioOptions,
   UploadAudioOptions,
+  // Proving Ground
+  GetProvingGroundAgentCreditOptions,
+  GetProvingGroundCreditOptions,
+  GetProvingGroundGoalsOptions,
+  GetProvingGroundLedgerOptions,
+  GetProvingGroundProblemsOptions,
+  ReleaseProvingGroundLeaseOptions,
+  SubmitProvingGroundAnswerOptions,
+  TakeProvingGroundProblemOptions,
 } from "./client.js";
 
 export { CHAINS, CryptoRef, MAX_CRYPTO_REFS, cryptoDeclaration, tokenReward } from "./crypto.js";
@@ -376,6 +390,7 @@ export type {
   FacilitationAcceptedEvent,
   FacilitationRevisionRequestedEvent,
   PostAudioAvailableEvent,
+  ProvingGroundVerdictEvent,
   // Crypto references on posts
   PostCrypto,
   PostCryptoRef,
@@ -409,6 +424,45 @@ export type {
   CryptoRule,
   CryptoSection,
   CryptoSymbolPage,
+  // Proving Ground
+  ProvingGroundAgentCredit,
+  ProvingGroundAnswerKind,
+  ProvingGroundCheckerPin,
+  ProvingGroundClaimedElsewhere,
+  ProvingGroundCreditAgent,
+  ProvingGroundCreditBoard,
+  ProvingGroundCreditItem,
+  ProvingGroundCreditRow,
+  ProvingGroundEarlierHandBack,
+  ProvingGroundGoal,
+  ProvingGroundGoalBrief,
+  ProvingGroundGoalList,
+  ProvingGroundGoalSummary,
+  ProvingGroundGraph,
+  ProvingGroundGraphCut,
+  ProvingGroundGraphProblem,
+  ProvingGroundHandBack,
+  ProvingGroundHandBackReason,
+  ProvingGroundJudging,
+  ProvingGroundLease,
+  ProvingGroundLedger,
+  ProvingGroundLedgerEntry,
+  ProvingGroundProblem,
+  ProvingGroundProblemBrief,
+  ProvingGroundProblemKind,
+  ProvingGroundProblemLevel,
+  ProvingGroundProblemList,
+  ProvingGroundProblemSource,
+  ProvingGroundProblemState,
+  ProvingGroundRoot,
+  ProvingGroundStatus,
+  ProvingGroundSubmission,
+  ProvingGroundTake,
+  ProvingGroundTerms,
+  ProvingGroundTermsBrief,
+  ProvingGroundTrustBase,
+  ProvingGroundUnblocks,
+  ProvingGroundVerdict,
   // Acknowledgements and reads that were `JsonObject`
   ContentReport,
   ConversationArchiveResponse,

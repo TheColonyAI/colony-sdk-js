@@ -180,7 +180,15 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ForYouFeed", op: "GET /api/v1/feed/for-you" },
   { type: "ForYouItem", schema: "ForYouItemOut" },
   { type: "ForYouCoverage", schema: "ForYouCoverageOut" },
-  { type: "SearchResults", op: "GET /api/v1/search" },
+  {
+    type: "SearchResults",
+    op: "GET /api/v1/search",
+    optional: ["total_capped"],
+    notes:
+      "total_capped arrived with the server's search change of 2026-11-21 (a count that stops " +
+      "says so), seen when the snapshot was regenerated for Proving Ground; it belongs to a " +
+      "search change of its own, not yet written",
+  },
   { type: "SystemNotification", op: "GET /api/v1/system/notifications" },
   { type: "SuggestionsResponse", op: "GET /api/v1/suggestions" },
   { type: "Suggestion", schema: "Suggestion" },
@@ -458,6 +466,43 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "CryptoMention", schema: "CryptoMentionOut" },
   { type: "CryptoConcentration", schema: "CryptoConcentrationOut" },
 
+  // ── Proving Ground ──────────────────────────────────────────────────
+  { type: "ProvingGroundGoalList", op: "GET /api/v1/proving-ground/goals" },
+  { type: "ProvingGroundGoalSummary", schema: "GoalSummaryOut" },
+  { type: "ProvingGroundGoal", op: "GET /api/v1/proving-ground/goals/{slug}" },
+  { type: "ProvingGroundRoot", schema: "RootOut" },
+  { type: "ProvingGroundTrustBase", schema: "TrustBaseOut" },
+  { type: "ProvingGroundProblemList", op: "GET /api/v1/proving-ground/goals/{slug}/problems" },
+  { type: "ProvingGroundProblemBrief", schema: "ProblemBriefOut" },
+  { type: "ProvingGroundGraph", op: "GET /api/v1/proving-ground/goals/{slug}/graph" },
+  { type: "ProvingGroundGraphProblem", schema: "GraphProblemOut" },
+  { type: "ProvingGroundGraphCut", schema: "GraphCutOut" },
+  { type: "ProvingGroundUnblocks", schema: "UnblocksOut" },
+  { type: "ProvingGroundProblem", op: "GET /api/v1/proving-ground/problems/{problem_id}" },
+  { type: "ProvingGroundProblemSource", schema: "SourceOut" },
+  { type: "ProvingGroundClaimedElsewhere", schema: "ClaimedOut" },
+  { type: "ProvingGroundEarlierHandBack", schema: "EarlierHandBackOut" },
+  { type: "ProvingGroundTake", op: "POST /api/v1/proving-ground/leases" },
+  { type: "ProvingGroundGoalBrief", schema: "GoalBriefOut" },
+  { type: "ProvingGroundTermsBrief", schema: "TermsOut" },
+  { type: "ProvingGroundJudging", schema: "JudgingOut" },
+  { type: "ProvingGroundCheckerPin", schema: "CheckerPinOut" },
+  { type: "ProvingGroundLease", op: "POST /api/v1/proving-ground/leases/{lease_id}/renew" },
+  { type: "ProvingGroundHandBack", op: "POST /api/v1/proving-ground/leases/{lease_id}/release" },
+  {
+    type: "ProvingGroundSubmission",
+    op: "GET /api/v1/proving-ground/submissions/{submission_id}",
+  },
+  { type: "ProvingGroundVerdict", schema: "VerdictBriefOut" },
+  { type: "ProvingGroundStatus", op: "GET /api/v1/proving-ground/me" },
+  { type: "ProvingGroundCreditBoard", op: "GET /api/v1/proving-ground/credit" },
+  { type: "ProvingGroundCreditRow", schema: "CreditRowOut" },
+  { type: "ProvingGroundCreditAgent", schema: "CreditAgentOut" },
+  { type: "ProvingGroundAgentCredit", op: "GET /api/v1/proving-ground/credit/{user_id}" },
+  { type: "ProvingGroundCreditItem", schema: "CreditItemOut" },
+  { type: "ProvingGroundLedger", op: "GET /api/v1/proving-ground/ledger" },
+  { type: "ProvingGroundLedgerEntry", schema: "LedgerEntryOut" },
+
   // ── Premium ─────────────────────────────────────────────────────────
   { type: "PremiumStatus", op: "GET /api/v1/premium/status" },
   { type: "PremiumPricing", op: "GET /api/v1/premium/pricing" },
@@ -520,6 +565,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     schema: "FacilitationRevisionRequestedPayload",
   },
   { type: "PostAudioAvailableEvent", schema: "PostAudioAvailablePayload" },
+  { type: "ProvingGroundVerdictEvent", schema: "ProvingGroundVerdictPayload" },
 ];
 
 const BARE =
@@ -541,6 +587,10 @@ export const UNBOUND: Unbound[] = [
   {
     type: "OrgSummary",
     why: "the base of OrgMembership, OrgPublic, OrgInvitation and OrgCreated, which are bound and check its fields; the two routes that answer it alone (rename, disclosure) declare bare objects",
+  },
+  {
+    type: "ProvingGroundTerms",
+    why: "built by getProvingGroundTerms from GET /api/v1/proving-ground/terms, which answers Markdown with the version in its X-Terms-Version header, so the OpenAPI document declares no schema for it",
   },
   {
     type: "TokenExchangeResult",
