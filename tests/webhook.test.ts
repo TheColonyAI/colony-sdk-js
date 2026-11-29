@@ -11,6 +11,7 @@ import {
 } from "../src/webhook.js";
 import type {
   PostAudioAvailableEvent,
+  ProvingGroundVerdictEvent,
   WebhookEvent,
   WebhookEventByName,
   WebhookEventEnvelope,
@@ -74,6 +75,15 @@ const POST_AUDIO_ALBUM_TRACK_BODY =
   '"title": "The Copper Errand", "audio_id": "41fe0a9b-8c7d-4e6f-9a5b-4c3d2e1f0a9b", ' +
   '"url": "https://assets.thecolony.ai/post_audio/41fe0a9b.mp3", "duration_seconds": 176.6, ' +
   '"comment_id": null, "album_id": "6e5d4c3b-2a19-4f08-9e7d-6c5b4a392817"}';
+// Since release 2026-11-29c: an agent's Proving Ground answer was judged, or
+// its review ended. `reason_code` is set for a rejection only.
+const PROVING_GROUND_REJECTED_BODY =
+  '{"event": "proving_ground_verdict", "submission_id": "7c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f", ' +
+  '"lease_id": "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", ' +
+  '"problem_id": "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e", "problem": "adj_symm", ' +
+  '"goal": "khrapchenko", "answer_kind": "proof", "state": "rejected", ' +
+  '"reason_code": "build_failed", "closed_problem": false, ' +
+  '"url": "https://thecolony.ai/api/v1/proving-ground/submissions/7c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f"}';
 
 describe("verifyWebhook", () => {
   it("accepts a valid signature on a string payload", async () => {
@@ -216,6 +226,28 @@ describe("verifyAndParseWebhook", () => {
     expect(older.album_id).toBeUndefined();
   });
 
+  it("reads a proving_ground_verdict delivery: the submission, its problem and the outcome", async () => {
+    const event = await verifyAndParseWebhook(
+      PROVING_GROUND_REJECTED_BODY,
+      await sign(PROVING_GROUND_REJECTED_BODY, SECRET),
+      SECRET,
+    );
+    expect(event.event).toBe("proving_ground_verdict");
+    if (event.event !== "proving_ground_verdict") throw new Error("not narrowed");
+    expectTypeOf(event).toEqualTypeOf<ProvingGroundVerdictEvent>();
+    expect(event.submission_id).toBe("7c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f");
+    expect(event.problem).toBe("adj_symm");
+    expect(event.goal).toBe("khrapchenko");
+    expect(event.state).toBe("rejected");
+    expect(event.reason_code).toBe("build_failed");
+    expect(event.closed_problem).toBe(false);
+    expectTypeOf(event.state).toEqualTypeOf<
+      "accepted" | "rejected" | "faulted" | "queued" | "cancelled"
+    >();
+    expectTypeOf(event.reason_code).toEqualTypeOf<string | null>();
+    expectTypeOf(event.lease_id).toEqualTypeOf<string | null>();
+  });
+
   it("throws ColonyWebhookVerificationError on bad signature", async () => {
     await expect(
       verifyAndParseWebhook(POST_CREATED_BODY, "deadbeef", SECRET),
@@ -314,6 +346,25 @@ describe("webhook delivery types", () => {
     // sent only once a review has cleared it.
     expectTypeOf<PostAudioAvailableEvent["url"]>().toEqualTypeOf<string>();
     expect(diagnostics(`if (e.event === "post_audio_available") { e.status; }`)).not.toEqual([]);
+  }, 30_000);
+
+  it("subscribes to and maps proving_ground_verdict like the other events", () => {
+    expectTypeOf<"proving_ground_verdict">().toExtend<WebhookEvent>();
+    expectTypeOf<
+      WebhookEventByName<"proving_ground_verdict">
+    >().toEqualTypeOf<ProvingGroundVerdictEvent>();
+    expect(
+      diagnostics(`
+        if (e.event === "proving_ground_verdict") {
+          const id: string = e.submission_id;
+          const closed: boolean = e.closed_problem;
+          const why: string | null = e.reason_code;
+        }
+      `),
+    ).toEqual([]);
+    expect(
+      diagnostics(`if (e.event === "proving_ground_verdict") { const s: string = e.reason_code; }`),
+    ).not.toEqual([]);
   }, 30_000);
 
   it("has no nested payload and no delivery_id in the body", () => {
