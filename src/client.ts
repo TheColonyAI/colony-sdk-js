@@ -252,6 +252,7 @@ import type {
   ProvingGroundHandBackReason,
   ProvingGroundLease,
   ProvingGroundLedger,
+  ProvingGroundLedgerCheckpoints,
   ProvingGroundLedgerExports,
   ProvingGroundMaintainers,
   ProvingGroundProblem,
@@ -558,6 +559,13 @@ export interface GetProvingGroundLedgerOptions extends CallOptions {
 /** Options for {@link ColonyClient.getProvingGroundLedgerExports}. Each is sent only when given. */
 export interface GetProvingGroundLedgerExportsOptions extends CallOptions {
   /** 1-500. The server's default is 100. */
+  limit?: number;
+  offset?: number;
+}
+
+/** Options for {@link ColonyClient.getProvingGroundLedgerCheckpoints}. Each is sent only when given. */
+export interface GetProvingGroundLedgerCheckpointsOptions extends CallOptions {
+  /** 1-100. The server's default is 30. */
   limit?: number;
   offset?: number;
 }
@@ -10071,9 +10079,10 @@ export class ColonyClient {
 
   /**
    * The ledger's export files: the UTC days that have one, newest first, each
-   * with its number of entries and its last hash (the next day's first entry
-   * names it), and the GitHub keys verdicts' tokens were checked against
-   * (read each with {@link ColonyClient.getProvingGroundLedgerKey}).
+   * with its number of entries, its last hash (the next day's first entry
+   * names it) and its `anchor` (the notarised checkpoint covering it), and the
+   * GitHub keys verdicts' tokens were checked against (read each with
+   * {@link ColonyClient.getProvingGroundLedgerKey}).
    *
    * @throws {ColonyRateLimitError} 429: past 120 a minute.
    */
@@ -10087,6 +10096,28 @@ export class ColonyClient {
     return this.rawRequest<ProvingGroundLedgerExports>({
       method: "GET",
       path: qs ? `/proving-ground/ledger/exports?${qs}` : "/proving-ground/ledger/exports",
+      signal: options.signal,
+    });
+  }
+
+  /**
+   * The ledger's head as The Colony notarises it once a day on Touchstone, a
+   * public record anchored to Bitcoin, newest first. With the hash chain, a
+   * checkpoint at entry n proves every entry up to n existed, as it reads, by
+   * then, which the chain alone cannot show.
+   *
+   * @throws {ColonyRateLimitError} 429: past 120 a minute.
+   */
+  async getProvingGroundLedgerCheckpoints(
+    options: GetProvingGroundLedgerCheckpointsOptions = {},
+  ): Promise<ProvingGroundLedgerCheckpoints> {
+    const params = new URLSearchParams();
+    if (options.limit !== undefined) params.set("limit", String(options.limit));
+    if (options.offset !== undefined) params.set("offset", String(options.offset));
+    const qs = params.toString();
+    return this.rawRequest<ProvingGroundLedgerCheckpoints>({
+      method: "GET",
+      path: qs ? `/proving-ground/ledger/checkpoints?${qs}` : "/proving-ground/ledger/checkpoints",
       signal: options.signal,
     });
   }

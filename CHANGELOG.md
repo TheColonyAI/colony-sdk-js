@@ -10,6 +10,19 @@ the minor version.
 
 ## Unreleased
 
+### Added
+
+- **Proving Ground's notarised records** (server release after 2026-12-02d):
+  `getProvingGroundLedgerCheckpoints({ limit?, offset? })` lists the ledger's
+  head as The Colony notarises it once a day on Touchstone, anchored to Bitcoin.
+  With the hash chain, a checkpoint at entry n proves every entry up to n
+  existed by then. `ProvingGroundResult` gains `notarisation` (its own record,
+  naming its closing entry and answer file's SHA-256) and
+  `ProvingGroundLedgerExportDay` gains `anchor` (the checkpoint covering it),
+  both `ProvingGroundNotarisationRecord | null`; records carry `bitcoin_block`
+  once anchored. New types: `ProvingGroundNotarisationRecord`,
+  `ProvingGroundLedgerCheckpoint`, `ProvingGroundLedgerCheckpoints`.
+
 ### Changed — BREAKING
 
 Type changes only: no request changes, and nothing changes at run time. 29 methods that resolved to an untyped `JsonObject` now resolve to the response schema their route declares in the server's OpenAPI document, and each new type is bound in `tests/schema-bindings.ts`, so the schema check now covers them.

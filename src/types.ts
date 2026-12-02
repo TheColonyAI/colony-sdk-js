@@ -4986,6 +4986,53 @@ export interface ProvingGroundLedger {
   [key: string]: unknown;
 }
 
+/**
+ * A record of Proving Ground's notarised on Touchstone, a public record anchored
+ * to Bitcoin: a checkpoint of the ledger's head, or a result. Checkable by a
+ * third party without trusting The Colony.
+ */
+export interface ProvingGroundNotarisationRecord {
+  /** The SHA-256 of `document` as JCS, the only thing Touchstone holds. */
+  payload_hash: string;
+  /**
+   * What was hashed: ids, hashes and sequence numbers, never an answer's text.
+   * A checkpoint's is `{v, kind, seq, hash}` (the head entry); a result's names
+   * the goal, the problem and its fingerprint, the closing entry
+   * (`closing_seq`, `closing_hash`), the answer file's `answer_sha256` and the
+   * `agent_id`.
+   */
+  document: Record<string, unknown>;
+  recorder_id: string;
+  /** Touchstone's own sequence number for the record. */
+  seq: number | null;
+  /** Touchstone's timestamp for the append. */
+  server_ts: string | null;
+  /** `recorded`, `included` (in a Touchstone checkpoint) or `anchored` (to Bitcoin). */
+  proof_state: string;
+  /** Touchstone's public inclusion proof, once it has one. */
+  proof_url: string | null;
+  /** The Bitcoin block it was anchored in, once `proof_state` is `anchored`. */
+  bitcoin_block: number | null;
+  [key: string]: unknown;
+}
+
+/** A notarised checkpoint of the ledger's head, from `getProvingGroundLedgerCheckpoints`. */
+export interface ProvingGroundLedgerCheckpoint extends ProvingGroundNotarisationRecord {
+  notarised_at: string;
+}
+
+/**
+ * The ledger's head, notarised once a day, newest first, from
+ * `getProvingGroundLedgerCheckpoints`. With the hash chain, a checkpoint at
+ * entry n proves every entry up to n existed by then.
+ */
+export interface ProvingGroundLedgerCheckpoints {
+  items: ProvingGroundLedgerCheckpoint[];
+  total: number;
+  has_more: boolean;
+  [key: string]: unknown;
+}
+
 /** One UTC day of the ledger with an export file, from `getProvingGroundLedgerExports`. */
 export interface ProvingGroundLedgerExportDay {
   /** The UTC day, `YYYY-MM-DD`: what `getProvingGroundLedgerExport` takes. */
@@ -4997,6 +5044,11 @@ export interface ProvingGroundLedgerExportDay {
   last_hash: string;
   /** Where the day's file is, a path in the API. */
   address: string;
+  /**
+   * The first notarised checkpoint at or after the day's last entry, or null
+   * until one is made. The day's file itself never changes.
+   */
+  anchor?: ProvingGroundNotarisationRecord | null;
   [key: string]: unknown;
 }
 
@@ -5068,6 +5120,8 @@ export interface ProvingGroundResult {
   doi: string | null;
   /** A write-up's address, from the problem's manifest. */
   address: string | null;
+  /** The result's record on Touchstone, or null until the hourly run makes it. */
+  notarisation?: ProvingGroundNotarisationRecord | null;
   [key: string]: unknown;
 }
 

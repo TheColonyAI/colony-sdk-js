@@ -397,6 +397,14 @@ describe("each route's verb, path and body", () => {
       { items: [], total: 0, has_more: false, keys: [] },
     ],
     [
+      "getProvingGroundLedgerCheckpoints",
+      (c) => c.getProvingGroundLedgerCheckpoints(),
+      "GET",
+      `${BASE}/ledger/checkpoints`,
+      undefined,
+      { items: [], total: 0, has_more: false },
+    ],
+    [
       "getProvingGroundLedgerKey",
       (c) => c.getProvingGroundLedgerKey("v1-abc"),
       "GET",
