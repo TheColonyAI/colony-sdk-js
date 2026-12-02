@@ -68,8 +68,12 @@ const MODULES = ["src/types.ts", "src/crypto.ts"];
  *
  * 90 -> 86 (2026-11-14): `held` and `held_explanation` modelled on `Post` and
  * `Comment`; the colony's new `social_links` arrived modelled.
+ *
+ * 86 -> 85 (2026-12-02): `Project.edit_policy` modelled; Proving Ground's new
+ * fields, the projects' `proving_ground_goal` and the profile's
+ * `proving_ground` credit arrived modelled.
  */
-const UNMODELLED_BASELINE = 86;
+const UNMODELLED_BASELINE = 85;
 
 // ── The snapshot ─────────────────────────────────────────────────────
 

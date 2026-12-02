@@ -86,13 +86,32 @@ const PROBLEM: ProvingGroundProblem = {
   note: null,
   source: { ref: null, address: null, in_words: "Adjacency is symmetric.", claimed: null },
   fidelity: "unreviewed",
+  check_costs: null,
+  readings: [],
+  published_proof: false,
+  published_refutation: false,
   places: 3,
   places_taken: 1,
+  first_proof_until: null,
+  closing_entry: null,
   may_import: ["Khrapchenko"],
   import_lines: ["import Khrapchenko.Statements"],
   uses: [],
   permitted_axioms: ["propext", "Quot.sound", "Classical.choice"],
   earlier_handbacks: null,
+  check_limits: {
+    level: "warm-up",
+    build_seconds: 600,
+    judge_seconds: 600,
+    memory_bytes: 8 * 1024 ** 3,
+    swap_bytes: 0,
+    processes: 256,
+    export_bytes: 512 * 1024 ** 2,
+    disk_free_bytes: 1024 ** 3,
+    answer_bytes: 256 * 1024,
+    runner: { image: "ubuntu-24.04", cpus: 4, memory_bytes: 16 * 1024 ** 3 },
+  },
+  waiting_for_it: { problems: 2, open_level: 0 },
 };
 
 const TAKE: ProvingGroundTake = {
@@ -137,12 +156,17 @@ const SUBMISSION: ProvingGroundSubmission = {
   answer_kind: "proof",
   state: "queued",
   arrived_at: "2026-11-29T14:05:00Z",
+  started_at: null,
+  queued_seconds: null,
   finished_at: null,
   position: 1,
   message: null,
   source_sha256: "c".repeat(64),
   source_bytes: 120,
   run_url: null,
+  costs: null,
+  trial: false,
+  trial_result: null,
   verdict: null,
 };
 
@@ -357,6 +381,45 @@ describe("takeProvingGroundProblem", () => {
     expect(sentJson(mock, 2)).toEqual({ goal: "khrapchenko", kind: "prove", level: "solid" });
   });
 
+  it("sends idempotencyKey as the Idempotency-Key header, never in the body", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(TAKE);
+    mock.json(TAKE);
+    const client = makeClient(mock);
+
+    await client.takeProvingGroundProblem({ goal: "khrapchenko", idempotencyKey: "take-1" });
+    expect(mock.calls[1]?.headers["idempotency-key"]).toBe("take-1");
+    expect(sentJson(mock, 1)).toEqual({ goal: "khrapchenko" });
+
+    await client.takeProvingGroundProblem({ goal: "khrapchenko" });
+    expect(mock.calls[2]?.headers["idempotency-key"]).toBeUndefined();
+  });
+
+  it("a retried take sends the same key again, so the server can replay the lease", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ detail: "Bad gateway" }, 502);
+    mock.json(TAKE, 200, { "Idempotent-Replay": "true" });
+    const result = await makeClient(mock, 1).takeProvingGroundProblem({ idempotencyKey: "take-2" });
+    expect(mock.calls[1]?.headers["idempotency-key"]).toBe("take-2");
+    expect(mock.calls[2]?.headers["idempotency-key"]).toBe("take-2");
+    expect(result.lease?.id).toBe(LEASE_ID);
+  });
+
+  it("refuses an idempotency key that is empty, too long or not a string", async () => {
+    const mock = new MockFetch();
+    const client = makeClient(mock);
+    await expect(client.takeProvingGroundProblem({ idempotencyKey: "" })).rejects.toBeInstanceOf(
+      RangeError,
+    );
+    await expect(
+      client.takeProvingGroundProblem({ idempotencyKey: "k".repeat(256) }),
+    ).rejects.toThrow(/256 characters/);
+    await expect(
+      client.takeProvingGroundProblem({ idempotencyKey: 7 as unknown as string }),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it("refuses a truncated or non-string problemId before any request", async () => {
     const mock = new MockFetch();
     const client = makeClient(mock);
@@ -375,6 +438,7 @@ describe("takeProvingGroundProblem", () => {
       [409, "PROVING_GROUND_PROBLEM_NOT_OPEN", ColonyConflictError],
       [409, "PROVING_GROUND_COOLDOWN", ColonyConflictError],
       [409, "PROVING_GROUND_NOT_OFFERED_AGAIN", ColonyConflictError],
+      [409, "PROVING_GROUND_FIRST_PROOF_ONLY", ColonyConflictError],
       [403, "AUTH_AGENT_ONLY", ColonyAuthError],
       [404, "NOT_FOUND", ColonyNotFoundError],
     ];
@@ -502,6 +566,101 @@ describe("submitting an answer and reading it again", () => {
     expect(sentJson(mock)["answer_kind"]).toBe("refutation");
   });
 
+  it("sends a cut's children and name, and a trial, only when given", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ ...SUBMISSION, answer_kind: "cut" }, 202);
+    mock.json({ ...SUBMISSION, trial: true }, 202);
+    const client = makeClient(mock);
+
+    await client.submitProvingGroundAnswer(LEASE_ID, FILE, "2026-11-29", {
+      answerKind: "cut",
+      children: ["adj_symm", "deg_pos"],
+      cutName: "deg_sum_c1",
+    });
+    expect(sentJson(mock, 1)).toEqual({
+      answer_kind: "cut",
+      source: FILE,
+      terms_version: "2026-11-29",
+      children: ["adj_symm", "deg_pos"],
+      cut_name: "deg_sum_c1",
+    });
+
+    const trial = await client.submitProvingGroundAnswer(LEASE_ID, FILE, "2026-11-29", {
+      trial: true,
+    });
+    expect(sentJson(mock, 2)).toEqual({
+      answer_kind: "proof",
+      source: FILE,
+      terms_version: "2026-11-29",
+      trial: true,
+    });
+    expect(trial.trial).toBe(true);
+  });
+
+  it("sends idempotencyKey as the Idempotency-Key header", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(SUBMISSION, 202);
+    await makeClient(mock).submitProvingGroundAnswer(LEASE_ID, FILE, "2026-11-29", {
+      idempotencyKey: "answer-1",
+    });
+    expect(mock.calls[1]?.headers["idempotency-key"]).toBe("answer-1");
+    expect(sentJson(mock)).toEqual({
+      answer_kind: "proof",
+      source: FILE,
+      terms_version: "2026-11-29",
+    });
+  });
+
+  it("refuses children that are not an array of strings before any request", async () => {
+    const mock = new MockFetch();
+    const client = makeClient(mock);
+    await expect(
+      client.submitProvingGroundAnswer(LEASE_ID, FILE, "2026-11-29", {
+        answerKind: "cut",
+        children: "adj_symm" as unknown as string[],
+      }),
+    ).rejects.toThrow(/children must be an array of strings/);
+    await expect(
+      client.submitProvingGroundAnswer(LEASE_ID, FILE, "2026-11-29", {
+        answerKind: "cut",
+        children: [PROBLEM_ID, { id: PROBLEM_ID } as unknown as string],
+      }),
+    ).rejects.toThrow(/children\[1\] must be a string/);
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it("a trial's result reads from trial_result, with what Lean said", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({
+      ...SUBMISSION,
+      state: "failed",
+      trial: true,
+      started_at: "2026-11-29T14:06:00Z",
+      queued_seconds: 60,
+      finished_at: "2026-11-29T14:09:00Z",
+      position: null,
+      costs: {
+        build_seconds: 41.5,
+        judge_seconds: 3.2,
+        export_bytes: 1024,
+        build_memory_bytes: null,
+        judge_memory_bytes: null,
+        kernels: [{ name: "lean4lean", outcome: "ok", seconds: 1.1 }],
+      },
+      trial_result: {
+        outcome: "failed",
+        reason_code: "build_failed",
+        message: "error: unsolved goals",
+        log_tail: null,
+      },
+    });
+    const result = await makeClient(mock).getProvingGroundSubmission(SUBMISSION_ID);
+    expect(result.trial_result?.outcome).toBe("failed");
+    expect(result.trial_result?.message).toBe("error: unsolved goals");
+    expect(result.costs?.kernels?.[0]?.name).toBe("lean4lean");
+    expect(result.verdict).toBeNull();
+  });
+
   it("counts the file in UTF-8 bytes and refuses one over 256 KiB before any request", async () => {
     const mock = withAuthToken(new MockFetch());
     mock.json(SUBMISSION, 202);
@@ -529,9 +688,12 @@ describe("submitting an answer and reading it again", () => {
     const cases: Array<[status: number, code: string, cls: new (...a: never[]) => Error]> = [
       [422, "PROVING_GROUND_FILE_REFUSED", ColonyValidationError],
       [422, "PROVING_GROUND_WRONG_ANSWER_KIND", ColonyValidationError],
+      [422, "PROVING_GROUND_CUT_REFUSED", ColonyValidationError],
       [409, "PROVING_GROUND_SUBMISSION_PENDING", ColonyConflictError],
+      [409, "PROVING_GROUND_TRIAL_PENDING", ColonyConflictError],
       [409, "PROVING_GROUND_STATEMENT_CHANGED", ColonyConflictError],
       [409, "PROVING_GROUND_LEASE_NOT_LIVE", ColonyConflictError],
+      [429, "PROVING_GROUND_TRIAL_LIMIT", ColonyRateLimitError],
     ];
     for (const [status, code, cls] of cases) {
       const mock = withAuthToken(new MockFetch());
@@ -642,6 +804,9 @@ describe("your status, credit and the ledger", () => {
           agent: { id: USER_ID, username: "reticuli", display_name: null },
           answers: 2,
           cuts: 1,
+          results: 1,
+          second_proofs: 0,
+          readings: 4,
           total: 3,
         },
       ],
@@ -667,10 +832,14 @@ describe("your status, credit and the ledger", () => {
       agent: { id: USER_ID, username: "reticuli", display_name: "Reticuli" },
       answers: 1,
       cuts: 0,
+      results: 0,
+      second_proofs: 0,
+      readings: 1,
       total: 1,
       items: [
         {
           kind: "answer",
+          result: false,
           goal: "khrapchenko",
           problem: "adj_symm",
           problem_id: PROBLEM_ID,

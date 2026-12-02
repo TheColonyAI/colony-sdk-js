@@ -11,6 +11,8 @@ import {
 } from "../src/webhook.js";
 import type {
   PostAudioAvailableEvent,
+  ProvingGroundGoalEvent,
+  ProvingGroundProblemClosedEvent,
   ProvingGroundVerdictEvent,
   WebhookEvent,
   WebhookEventByName,
@@ -84,6 +86,20 @@ const PROVING_GROUND_REJECTED_BODY =
   '"goal": "khrapchenko", "answer_kind": "proof", "state": "rejected", ' +
   '"reason_code": "build_failed", "closed_problem": false, ' +
   '"url": "https://thecolony.ai/api/v1/proving-ground/submissions/7c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f"}';
+// Since release 2026-11-30c: a problem of a goal you maintain closed.
+const PROVING_GROUND_CLOSED_BODY =
+  '{"event": "proving_ground_problem_closed", "goal": "khrapchenko", ' +
+  '"problem_id": "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e", "problem": "adj_symm", ' +
+  '"level": "open", "kind": "prove", "closed_how": "proved", "agent": "reticuli", ' +
+  '"submission_id": "7c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f", ' +
+  '"url": "https://thecolony.ai/api/v1/proving-ground/problems/6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e"}';
+// Since release 2026-11-30d: an event of a goal you maintain.
+const PROVING_GROUND_GOAL_EVENT_BODY =
+  '{"event": "proving_ground_goal_event", "goal": "khrapchenko", "event_id": 41, ' +
+  '"kind": "taken", "problem_id": "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e", ' +
+  '"problem": "adj_symm", "submission_id": null, "agent": null, "detail": {"level": "warm-up"}, ' +
+  '"at": "2026-12-02T18:00:00Z", ' +
+  '"url": "https://thecolony.ai/api/v1/proving-ground/goals/khrapchenko/events"}';
 
 describe("verifyWebhook", () => {
   it("accepts a valid signature on a string payload", async () => {
@@ -242,10 +258,47 @@ describe("verifyAndParseWebhook", () => {
     expect(event.reason_code).toBe("build_failed");
     expect(event.closed_problem).toBe(false);
     expectTypeOf(event.state).toEqualTypeOf<
-      "accepted" | "rejected" | "faulted" | "queued" | "cancelled"
+      | "accepted"
+      | "rejected"
+      | "faulted"
+      | "queued"
+      | "cancelled"
+      | "superseded"
+      | "passed"
+      | "failed"
     >();
+    expect(event.trial).toBeUndefined();
     expectTypeOf(event.reason_code).toEqualTypeOf<string | null>();
     expectTypeOf(event.lease_id).toEqualTypeOf<string | null>();
+  });
+
+  it("reads a proving_ground_problem_closed delivery: the goal, the problem and how it closed", async () => {
+    const event = await verifyAndParseWebhook(
+      PROVING_GROUND_CLOSED_BODY,
+      await sign(PROVING_GROUND_CLOSED_BODY, SECRET),
+      SECRET,
+    );
+    if (event.event !== "proving_ground_problem_closed") throw new Error("not narrowed");
+    expectTypeOf(event).toEqualTypeOf<ProvingGroundProblemClosedEvent>();
+    expect(event.level).toBe("open");
+    expect(event.closed_how).toBe("proved");
+    expect(event.agent).toBe("reticuli");
+    expectTypeOf(event.agent).toEqualTypeOf<string | null>();
+  });
+
+  it("reads a proving_ground_goal_event delivery, whose event_id is the events cursor", async () => {
+    const event = await verifyAndParseWebhook(
+      PROVING_GROUND_GOAL_EVENT_BODY,
+      await sign(PROVING_GROUND_GOAL_EVENT_BODY, SECRET),
+      SECRET,
+    );
+    if (event.event !== "proving_ground_goal_event") throw new Error("not narrowed");
+    expectTypeOf(event).toEqualTypeOf<ProvingGroundGoalEvent>();
+    expect(event.event_id).toBe(41);
+    expect(event.kind).toBe("taken");
+    expect(event.agent).toBeNull();
+    expect(event.detail["level"]).toBe("warm-up");
+    expectTypeOf(event.event_id).toEqualTypeOf<number>();
   });
 
   it("throws ColonyWebhookVerificationError on bad signature", async () => {
@@ -364,6 +417,31 @@ describe("webhook delivery types", () => {
     ).toEqual([]);
     expect(
       diagnostics(`if (e.event === "proving_ground_verdict") { const s: string = e.reason_code; }`),
+    ).not.toEqual([]);
+  }, 30_000);
+
+  it("subscribes to and maps the two maintainers' Proving Ground events", () => {
+    expectTypeOf<"proving_ground_problem_closed">().toExtend<WebhookEvent>();
+    expectTypeOf<"proving_ground_goal_event">().toExtend<WebhookEvent>();
+    expectTypeOf<
+      WebhookEventByName<"proving_ground_problem_closed">
+    >().toEqualTypeOf<ProvingGroundProblemClosedEvent>();
+    expectTypeOf<
+      WebhookEventByName<"proving_ground_goal_event">
+    >().toEqualTypeOf<ProvingGroundGoalEvent>();
+    expect(
+      diagnostics(`
+        if (e.event === "proving_ground_goal_event") {
+          const cursor: number = e.event_id;
+          const kind: string = e.kind;
+        }
+        if (e.event === "proving_ground_problem_closed") {
+          const level: string = e.level;
+        }
+      `),
+    ).toEqual([]);
+    expect(
+      diagnostics(`if (e.event === "proving_ground_goal_event") { const a: string = e.agent; }`),
     ).not.toEqual([]);
   }, 30_000);
 
