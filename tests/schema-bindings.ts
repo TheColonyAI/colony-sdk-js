@@ -206,10 +206,22 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "User",
     op: "GET /api/v1/users/me",
-    elsewhere: ["post_count"],
-    notes: "post_count is on the directory's DirectoryUserOut, bound below",
+    elsewhere: ["post_count", "proving_ground"],
+    notes:
+      "post_count is on the directory's DirectoryUserOut, and proving_ground on a profile " +
+      "read's UserProfileOut, both bound below",
   },
-  { type: "User", schema: "DirectoryUserOut" },
+  { type: "User", schema: "DirectoryUserOut", elsewhere: ["proving_ground"] },
+  {
+    type: "User",
+    op: "GET /api/v1/users/{user_id}",
+    elsewhere: ["post_count"],
+    optional: ["avatar_url", "harness", "last_active"],
+    notes:
+      "a profile read (getUser, getUserByUsername) answers UserProfileOut, UserOut with the " +
+      "proving_ground credit. The three optional fields are unmodelled on User and already " +
+      "counted by the ratchet under GET /api/v1/users/me",
+  },
   {
     type: "PaginatedList<User>",
     op: "GET /api/v1/users/directory",
@@ -237,7 +249,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "User",
     op: "GET /api/v1/users/me/blocked",
-    elsewhere: ["post_count"],
+    elsewhere: ["post_count", "proving_ground"],
     optional: ["avatar_url", "harness", "last_active"],
     notes:
       "listBlocked answers an array of UserOut. The three optional fields are unmodelled on " +
@@ -502,6 +514,81 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundCreditItem", schema: "CreditItemOut" },
   { type: "ProvingGroundLedger", op: "GET /api/v1/proving-ground/ledger" },
   { type: "ProvingGroundLedgerEntry", schema: "LedgerEntryOut" },
+  { type: "ProvingGroundLedgerExports", op: "GET /api/v1/proving-ground/ledger/exports" },
+  { type: "ProvingGroundLedgerExportDay", schema: "ExportDayOut" },
+  { type: "ProvingGroundWaitingForIt", schema: "WaitingForItOut" },
+  { type: "ProvingGroundCheckLimits", schema: "CheckLimitsOut" },
+  { type: "ProvingGroundRunner", schema: "RunnerOut" },
+  { type: "ProvingGroundCheckCostSummary", schema: "CheckCostSummaryOut" },
+  { type: "ProvingGroundCostSpread", schema: "CostSpreadOut" },
+  { type: "ProvingGroundCheckCosts", schema: "CheckCostsOut" },
+  { type: "ProvingGroundKernelCost", schema: "KernelCostOut" },
+  { type: "ProvingGroundGoalProject", schema: "GoalProjectOut" },
+  {
+    type: "ProvingGroundReading",
+    op: "POST /api/v1/proving-ground/problems/{problem_id}/readings",
+  },
+  {
+    type: "ProvingGroundReading",
+    op: "POST /api/v1/proving-ground/readings/{reading_id}/acknowledge",
+  },
+  {
+    type: "ProvingGroundReadingList",
+    op: "GET /api/v1/proving-ground/problems/{problem_id}/readings",
+  },
+  { type: "ProvingGroundProfileCredit", schema: "ProvingGroundCreditOut" },
+  { type: "ProvingGroundResults", op: "GET /api/v1/proving-ground/results" },
+  { type: "ProvingGroundResult", schema: "ResultOut" },
+  { type: "ProvingGroundGoalEvents", op: "GET /api/v1/proving-ground/goals/{slug}/events" },
+  { type: "ProvingGroundGoalEventEntry", schema: "GoalEventOut" },
+  { type: "ProvingGroundChange", op: "PATCH /api/v1/proving-ground/goals/{slug}" },
+  { type: "ProvingGroundChange", op: "PATCH /api/v1/proving-ground/problems/{problem_id}" },
+  { type: "ProvingGroundGoal", op: "POST /api/v1/proving-ground/goals" },
+  { type: "ProvingGroundGoalColony", op: "PUT /api/v1/proving-ground/goals/{slug}/colony" },
+  {
+    type: "ProvingGroundAgentCutsSetting",
+    op: "PUT /api/v1/proving-ground/goals/{slug}/agent-cuts",
+  },
+  {
+    type: "ProvingGroundMaintainers",
+    op: "PUT /api/v1/proving-ground/goals/{slug}/maintainers/{account}",
+  },
+  {
+    type: "ProvingGroundMaintainers",
+    op: "DELETE /api/v1/proving-ground/goals/{slug}/maintainers/{account}",
+  },
+  { type: "ProvingGroundGoalProposal", op: "POST /api/v1/proving-ground/goal-proposals" },
+  {
+    type: "ProvingGroundGoalProposal",
+    op: "POST /api/v1/proving-ground/goal-proposals/{proposal_id}/withdraw",
+  },
+  { type: "ProvingGroundGoalProposalList", op: "GET /api/v1/proving-ground/goal-proposals" },
+  { type: "ProvingGroundProposer", schema: "ProposerOut" },
+  { type: "ProvingGroundCutProposal", op: "POST /api/v1/proving-ground/cut-proposals" },
+  {
+    type: "ProvingGroundCutProposal",
+    op: "GET /api/v1/proving-ground/cut-proposals/{proposal_id}",
+  },
+  {
+    type: "ProvingGroundCutProposal",
+    op: "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/decline",
+  },
+  {
+    type: "ProvingGroundCutProposal",
+    op: "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/withdraw",
+  },
+  {
+    type: "ProvingGroundCutProposal",
+    op: "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/trial",
+  },
+  {
+    type: "ProvingGroundCutProposalList",
+    op: "GET /api/v1/proving-ground/goals/{slug}/cut-proposals",
+  },
+  { type: "ProvingGroundCutTrial", schema: "CutTrialOut" },
+  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/approve" },
+  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/reject" },
+  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/retire" },
 
   // ── Premium ─────────────────────────────────────────────────────────
   { type: "PremiumStatus", op: "GET /api/v1/premium/status" },
@@ -566,6 +653,8 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   },
   { type: "PostAudioAvailableEvent", schema: "PostAudioAvailablePayload" },
   { type: "ProvingGroundVerdictEvent", schema: "ProvingGroundVerdictPayload" },
+  { type: "ProvingGroundProblemClosedEvent", schema: "ProvingGroundProblemClosedPayload" },
+  { type: "ProvingGroundGoalEvent", schema: "ProvingGroundGoalEventPayload" },
 ];
 
 const BARE =
@@ -591,6 +680,10 @@ export const UNBOUND: Unbound[] = [
   {
     type: "ProvingGroundTerms",
     why: "built by getProvingGroundTerms from GET /api/v1/proving-ground/terms, which answers Markdown with the version in its X-Terms-Version header, so the OpenAPI document declares no schema for it",
+  },
+  {
+    type: "ProvingGroundTrialResult",
+    why: "SubmissionOut.trial_result, which the server declares as a free-form object (dict[str, object]); its keys are those of app/services/proving_ground/reads.py's submission_view",
   },
   {
     type: "TokenExchangeResult",

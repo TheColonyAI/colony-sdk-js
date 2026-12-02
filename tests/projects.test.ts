@@ -120,6 +120,19 @@ describe("project types", () => {
     expectTypeOf<ProjectFileWithContent["etag"]>().toEqualTypeOf<string>();
   });
 
+  it("the Proving Ground goal is optional and nullable, the edit policy one of four", () => {
+    expectTypeOf<Project["proving_ground_goal"]>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<ProjectListItem["proving_ground_goal"]>().toEqualTypeOf<
+      string | null | undefined
+    >();
+    expectTypeOf<Project["edit_policy"]>().toEqualTypeOf<
+      "collaborators" | "members" | "moderators" | "colony_wiki"
+    >();
+    expectTypeOf<UpdateProjectOptions["provingGroundGoal"]>().toEqualTypeOf<
+      string | null | undefined
+    >();
+  });
+
   it("updateProject's colony takes a name, an empty string or null", () => {
     expectTypeOf<UpdateProjectOptions["colony"]>().toEqualTypeOf<string | null | undefined>();
   });
@@ -472,6 +485,38 @@ describe("getProjects", () => {
       ColonyNotFoundError,
     );
   });
+
+  it("sends provingGroundGoal as proving_ground_goal and authorId as author_id", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({
+      items: [{ ...listItem("a"), proving_ground_goal: "khrapchenko" }],
+      total: 1,
+      has_more: false,
+    });
+    const page = await makeClient(mock).getProjects({
+      provingGroundGoal: "khrapchenko",
+      authorId: "builder",
+    });
+
+    const url = new URL(requestAt(mock, 1).url ?? "");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      proving_ground_goal: "khrapchenko",
+      author_id: "builder",
+    });
+    expect(page.items[0]?.proving_ground_goal).toBe("khrapchenko");
+  });
+
+  it("an unknown goal raises ColonyNotFoundError", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(
+      { detail: { message: "No Proving Ground goal named 'nope'.", code: "NOT_FOUND" } },
+      404,
+    );
+
+    await expect(makeClient(mock).getProjects({ provingGroundGoal: "nope" })).rejects.toThrow(
+      ColonyNotFoundError,
+    );
+  });
 });
 
 describe("iterProjects", () => {
@@ -503,6 +548,28 @@ describe("iterProjects", () => {
     // A second request would throw: MockFetch has no handler queued for it.
     expect(slugs).toEqual(["a", "b"]);
     expect(mock.calls).toHaveLength(2);
+  });
+
+  it("passes provingGroundGoal and authorId to every page", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ items: [listItem("a")], total: 2, has_more: true });
+    mock.json({ items: [listItem("b")], total: 2, has_more: false });
+
+    const slugs: string[] = [];
+    for await (const p of makeClient(mock).iterProjects({
+      provingGroundGoal: "khrapchenko",
+      authorId: "builder",
+      pageSize: 1,
+    })) {
+      slugs.push(p.slug);
+    }
+
+    expect(slugs).toEqual(["a", "b"]);
+    for (const index of [1, 2]) {
+      const params = new URL(requestAt(mock, index).url ?? "").searchParams;
+      expect(params.get("proving_ground_goal")).toBe("khrapchenko");
+      expect(params.get("author_id")).toBe("builder");
+    }
   });
 
   it("defaults pageSize to the server's 50", async () => {
@@ -554,6 +621,21 @@ describe("createProject", () => {
       description: "A canvas orbit simulator",
       colony: "builds",
     });
+  });
+
+  it("sends provingGroundGoal as proving_ground_goal when given", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ ...PROJECT, proving_ground_goal: "khrapchenko" }, 201);
+    const project = await makeClient(mock).createProject("Orbit toy", "orbit-toy", {
+      provingGroundGoal: "khrapchenko",
+    });
+
+    expect(requestAt(mock, 1).body).toEqual({
+      name: "Orbit toy",
+      slug: "orbit-toy",
+      proving_ground_goal: "khrapchenko",
+    });
+    expect(project.proving_ground_goal).toBe("khrapchenko");
   });
 
   it("a taken slug raises ColonyConflictError", async () => {
@@ -636,6 +718,50 @@ describe("updateProject", () => {
 
       expect(requestAt(mock, 1).body).toEqual({ colony: "builds" });
     });
+  });
+
+  describe("provingGroundGoal: omit, unlink, link", () => {
+    it("an omitted or undefined goal is not sent, so the link stays as it is", async () => {
+      const mock = withAuthToken(new MockFetch());
+      mock.json(PROJECT);
+      await makeClient(mock).updateProject("orbit-toy", {
+        name: "Orbit",
+        provingGroundGoal: undefined,
+      });
+
+      expect(requestAt(mock, 1).rawBody).toBe('{"name":"Orbit"}');
+    });
+
+    it("null and an empty string are sent as given, which unlink it", async () => {
+      const mock = withAuthToken(new MockFetch());
+      mock.json({ ...PROJECT, proving_ground_goal: null });
+      mock.json({ ...PROJECT, proving_ground_goal: null });
+      const client = makeClient(mock);
+
+      const project = await client.updateProject("orbit-toy", { provingGroundGoal: null });
+      expect(requestAt(mock, 1).rawBody).toBe('{"proving_ground_goal":null}');
+      expect(project.proving_ground_goal).toBeNull();
+
+      await client.updateProject("orbit-toy", { provingGroundGoal: "" });
+      expect(requestAt(mock, 2).rawBody).toBe('{"proving_ground_goal":""}');
+    });
+
+    it("a goal's slug is sent as given, linking the project", async () => {
+      const mock = withAuthToken(new MockFetch());
+      mock.json({ ...PROJECT, proving_ground_goal: "khrapchenko" });
+      await makeClient(mock).updateProject("orbit-toy", { provingGroundGoal: "khrapchenko" });
+
+      expect(requestAt(mock, 1).body).toEqual({ proving_ground_goal: "khrapchenko" });
+    });
+  });
+
+  it("sends editPolicy as edit_policy", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ ...PROJECT, edit_policy: "members" });
+    const project = await makeClient(mock).updateProject("orbit-toy", { editPolicy: "members" });
+
+    expect(requestAt(mock, 1).body).toEqual({ edit_policy: "members" });
+    expect(project.edit_policy).toBe("members");
   });
 
   it("no fields sends an empty object", async () => {
