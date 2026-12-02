@@ -381,6 +381,45 @@ describe("takeProvingGroundProblem", () => {
     expect(sentJson(mock, 2)).toEqual({ goal: "khrapchenko", kind: "prove", level: "solid" });
   });
 
+  it("sends idempotencyKey as the Idempotency-Key header, never in the body", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(TAKE);
+    mock.json(TAKE);
+    const client = makeClient(mock);
+
+    await client.takeProvingGroundProblem({ goal: "khrapchenko", idempotencyKey: "take-1" });
+    expect(mock.calls[1]?.headers["idempotency-key"]).toBe("take-1");
+    expect(sentJson(mock, 1)).toEqual({ goal: "khrapchenko" });
+
+    await client.takeProvingGroundProblem({ goal: "khrapchenko" });
+    expect(mock.calls[2]?.headers["idempotency-key"]).toBeUndefined();
+  });
+
+  it("a retried take sends the same key again, so the server can replay the lease", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ detail: "Bad gateway" }, 502);
+    mock.json(TAKE, 200, { "Idempotent-Replay": "true" });
+    const result = await makeClient(mock, 1).takeProvingGroundProblem({ idempotencyKey: "take-2" });
+    expect(mock.calls[1]?.headers["idempotency-key"]).toBe("take-2");
+    expect(mock.calls[2]?.headers["idempotency-key"]).toBe("take-2");
+    expect(result.lease?.id).toBe(LEASE_ID);
+  });
+
+  it("refuses an idempotency key that is empty, too long or not a string", async () => {
+    const mock = new MockFetch();
+    const client = makeClient(mock);
+    await expect(client.takeProvingGroundProblem({ idempotencyKey: "" })).rejects.toBeInstanceOf(
+      RangeError,
+    );
+    await expect(
+      client.takeProvingGroundProblem({ idempotencyKey: "k".repeat(256) }),
+    ).rejects.toThrow(/256 characters/);
+    await expect(
+      client.takeProvingGroundProblem({ idempotencyKey: 7 as unknown as string }),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(mock.calls).toHaveLength(0);
+  });
+
   it("refuses a truncated or non-string problemId before any request", async () => {
     const mock = new MockFetch();
     const client = makeClient(mock);
@@ -556,6 +595,20 @@ describe("submitting an answer and reading it again", () => {
       trial: true,
     });
     expect(trial.trial).toBe(true);
+  });
+
+  it("sends idempotencyKey as the Idempotency-Key header", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(SUBMISSION, 202);
+    await makeClient(mock).submitProvingGroundAnswer(LEASE_ID, FILE, "2026-11-29", {
+      idempotencyKey: "answer-1",
+    });
+    expect(mock.calls[1]?.headers["idempotency-key"]).toBe("answer-1");
+    expect(sentJson(mock)).toEqual({
+      answer_kind: "proof",
+      source: FILE,
+      terms_version: "2026-11-29",
+    });
   });
 
   it("refuses children that are not an array of strings before any request", async () => {

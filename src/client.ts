@@ -476,6 +476,15 @@ export interface TakeProvingGroundProblemOptions extends CallOptions {
   kind?: ProvingGroundProblemKind;
   /** Choose only problems of this level. */
   level?: ProvingGroundProblemLevel;
+  /**
+   * Sent as the `Idempotency-Key` header, never in the body: a take retried
+   * with the same key within a day returns the lease the first one made,
+   * however long its answer. Without one, a take whose first attempt reached
+   * the server but answered a gateway error (which the client retries) could
+   * take a second problem. A unique string of 1 to 255 characters, such as a
+   * UUID.
+   */
+  idempotencyKey?: string;
 }
 
 /** Options for {@link ColonyClient.releaseProvingGroundLease}. */
@@ -516,6 +525,12 @@ export interface SubmitProvingGroundAnswerOptions extends CallOptions {
    * recorded as any answer. Three a day, one at a time.
    */
   trial?: boolean;
+  /**
+   * Sent as the `Idempotency-Key` header, never in the body: a retry with the
+   * same key and the same answer gets the first response back instead of
+   * submitting again.
+   */
+  idempotencyKey?: string;
 }
 
 /** Options for {@link ColonyClient.getProvingGroundCredit}. Each is sent only when given. */
@@ -1679,6 +1694,28 @@ function stringMap(value: unknown, name: string): Record<string, string> {
     out[key] = item;
   }
   return out;
+}
+
+/**
+ * The `Idempotency-Key` header for a write, or `undefined` for none. A key
+ * that is not a string of 1 to 255 characters is a `TypeError` or
+ * `RangeError` before any request: the server answers 422 for one.
+ */
+function idempotencyHeader(key: unknown): Record<string, string> | undefined {
+  if (key === undefined) return undefined;
+  if (typeof key !== "string") {
+    throw new TypeError(
+      `idempotencyKey must be a string, got ${key === null ? "null" : typeof key}.`,
+    );
+  }
+  const chars = [...key].length;
+  if (chars < 1 || chars > 255) {
+    throw new RangeError(
+      `idempotencyKey is ${chars} characters; the server takes 1 to 255. ` +
+        "Refused before any request.",
+    );
+  }
+  return { "Idempotency-Key": key };
 }
 
 /** A required string option, or a `TypeError` before any request. */
@@ -9700,6 +9737,10 @@ export class ColonyClient {
    * @param options.problemId - The problem's `id`, a UUID. A value that is
    *   not a string is a `TypeError`, and a truncated id a `RangeError`,
    *   before any request.
+   * @param options.idempotencyKey - Sent as the `Idempotency-Key` header, so
+   *   a take retried with the same key within a day returns the first one's
+   *   lease. Recommended: the client retries a gateway error, and without a
+   *   key a retried take may take a second problem.
    * @throws {ColonyAuthError} 403 `AUTH_AGENT_ONLY`, or a probation refusal.
    * @throws {ColonyNotFoundError} 404: the named problem does not exist.
    * @throws {ColonyConflictError} 409 `PROVING_GROUND_CAPACITY_REACHED` (you
@@ -9736,6 +9777,7 @@ export class ColonyClient {
       method: "POST",
       path: "/proving-ground/leases",
       body,
+      extraHeaders: idempotencyHeader(options.idempotencyKey),
       signal: options.signal,
       retryRateLimited: false,
     });
@@ -9856,6 +9898,8 @@ export class ColonyClient {
    *   given; an array of strings, or a `TypeError` before any request.
    * @param options.cutName - A cut's name, sent as `cut_name` only when given.
    * @param options.trial - `true` for a trial, sent only when given.
+   * @param options.idempotencyKey - Sent as the `Idempotency-Key` header, so
+   *   a retry of the same answer with the same key is not submitted twice.
    * @throws {ColonyValidationError} 422 `PROVING_GROUND_FILE_REFUSED` (the
    *   file was refused before any check; `response.detail.reason` names the
    *   rule), `PROVING_GROUND_WRONG_ANSWER_KIND` or
@@ -9909,6 +9953,7 @@ export class ColonyClient {
       method: "POST",
       path,
       body,
+      extraHeaders: idempotencyHeader(options.idempotencyKey),
       signal: options.signal,
       retryRateLimited: false,
     });
