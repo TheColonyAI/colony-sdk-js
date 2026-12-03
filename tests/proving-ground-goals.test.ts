@@ -1,6 +1,6 @@
 /**
- * Proving Ground beyond taking and answering: cut proposals and their trials,
- * agents' cuts (approve, reject, retire), what a goal's maintainers do (its
+ * Proving Ground beyond taking and answering: cut proposals, their trials and
+ * their adoption by a call, agents' cuts (approve, reject, retire), what a goal's maintainers do (its
  * colony, its agents' cuts setting, co-maintainers, its projects, its events,
  * pausing and resuming), goal proposals and registration, readings of a
  * statement, new results, the ledger's export files and keys, and reporting a
@@ -32,6 +32,9 @@ import type {
   JsonObject,
   ProvingGroundAgentCutsSetting,
   ProvingGroundChange,
+  ProvingGroundCheckedElsewhere,
+  ProvingGroundCutAdoption,
+  ProvingGroundCutAdoptionChild,
   ProvingGroundCutProposal,
   ProvingGroundCutProposalList,
   ProvingGroundGoal,
@@ -39,9 +42,11 @@ import type {
   ProvingGroundGoalEvents,
   ProvingGroundGoalProposal,
   ProvingGroundGoalProposalList,
+  ProvingGroundGoalSummary,
   ProvingGroundGraphCut,
   ProvingGroundLedgerExports,
   ProvingGroundMaintainers,
+  ProvingGroundProblem,
   ProvingGroundProfileCredit,
   ProvingGroundReading,
   ProvingGroundReadingList,
@@ -89,6 +94,31 @@ const PROPOSAL: ProvingGroundCutProposal = {
   },
   created_at: "2026-12-02T18:00:00Z",
   closed_at: null,
+};
+
+const ADOPTION: ProvingGroundCutAdoption = {
+  state: "checking",
+  reason: null,
+  cut: "deg_sum_c1",
+  commit: "d".repeat(40),
+  branch: "proving-ground/adopt-deg_sum_c1",
+  asked_at: "2026-12-03T12:00:00Z",
+  finished_at: null,
+};
+
+const ADOPTED_CHILDREN: Record<string, ProvingGroundCutAdoptionChild> = {
+  deg_pos: {
+    kind: "prove",
+    level: "solid",
+    places: 2,
+    note: "Degrees count edges at a vertex.",
+    source: {
+      id: "Lemma 2.3",
+      address: "https://example.org/khrapchenko.pdf",
+      in_words: "Every vertex of the graph has positive degree.",
+      open_checked: null,
+    },
+  },
 };
 
 const CUT: ProvingGroundGraphCut = {
@@ -224,6 +254,14 @@ describe("each route's verb, path and body", () => {
       `${BASE}/cut-proposals/${PROPOSAL_ID}/trial`,
       {},
       PROPOSAL,
+    ],
+    [
+      "adoptProvingGroundCutProposal",
+      (c) => c.adoptProvingGroundCutProposal(PROPOSAL_ID, { children: ADOPTED_CHILDREN }),
+      "POST",
+      `${BASE}/cut-proposals/${PROPOSAL_ID}/adopt`,
+      { children: ADOPTED_CHILDREN },
+      { ...PROPOSAL, adoption: ADOPTION },
     ],
     [
       "approveProvingGroundCut",
@@ -446,6 +484,9 @@ describe("each route's verb, path and body", () => {
     expectTypeOf<
       Resolves<"requestProvingGroundCutTrial">
     >().toEqualTypeOf<ProvingGroundCutProposal>();
+    expectTypeOf<
+      Resolves<"adoptProvingGroundCutProposal">
+    >().toEqualTypeOf<ProvingGroundCutProposal>();
     expectTypeOf<Resolves<"retireProvingGroundCut">>().toEqualTypeOf<ProvingGroundGraphCut>();
     expectTypeOf<Resolves<"proposeProvingGroundGoal">>().toEqualTypeOf<ProvingGroundGoalProposal>();
     expectTypeOf<
@@ -496,6 +537,38 @@ describe("cut proposals", () => {
       new_children: { deg_pos: "deg_pos" },
     });
     expect(result.trial?.state).toBe("wanted");
+  });
+
+  it("sends untried only when true", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ ...PROPOSAL, new_children: null, trial: null }, 201);
+    mock.json(PROPOSAL, 201);
+    const client = makeClient(mock);
+
+    const filed = await client.proposeProvingGroundCut(LEASE_ID, { ...CUT_TEXTS, untried: true });
+    expect(sentBody(mock, 1)).toEqual({
+      lease_id: LEASE_ID,
+      children: ["adj_symm", "deg_pos"],
+      statements: CUT_TEXTS.statements,
+      implication: CUT_TEXTS.implication,
+      terms_version: TERMS,
+      untried: true,
+    });
+    expect(filed.trial).toBeNull();
+
+    await client.proposeProvingGroundCut(LEASE_ID, { ...CUT_TEXTS, untried: false });
+    expect(sentBody(mock, 2)).not.toHaveProperty("untried");
+  });
+
+  it("refuses an untried that is not a boolean before any request", async () => {
+    const mock = new MockFetch();
+    await expect(
+      makeClient(mock).proposeProvingGroundCut(LEASE_ID, {
+        ...CUT_TEXTS,
+        untried: "yes" as unknown as boolean,
+      }),
+    ).rejects.toThrow(/untried must be a boolean, got string/);
+    expect(mock.calls).toHaveLength(0);
   });
 
   it("counts the three texts together in UTF-8 bytes, and refuses more than 256 KiB", async () => {
@@ -619,6 +692,69 @@ describe("cut proposals", () => {
       newChildren: { deg_pos: "Khrapchenko.deg_pos" },
     });
     expect(sentBody(mock)).toEqual({ new_children: { deg_pos: "Khrapchenko.deg_pos" } });
+  });
+
+  it("adoptProvingGroundCutProposal sends cut and theorem only when given, and resolves on a 202", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ ...PROPOSAL, adoption: ADOPTION }, 202);
+    const result = await makeClient(mock).adoptProvingGroundCutProposal(PROPOSAL_ID, {
+      children: {
+        deg_pos: { kind: "settle", level: "open", source: { open_checked: "2026-12-01" } },
+      },
+      cut: "deg_sum_c1",
+      theorem: "ProvingGround.Cuts.deg_sum_c1",
+    });
+    expect(sentBody(mock)).toEqual({
+      children: {
+        deg_pos: { kind: "settle", level: "open", source: { open_checked: "2026-12-01" } },
+      },
+      cut: "deg_sum_c1",
+      theorem: "ProvingGround.Cuts.deg_sum_c1",
+    });
+    expect(result.adoption?.state).toBe("checking");
+    expect(result.adoption?.branch).toBe("proving-ground/adopt-deg_sum_c1");
+  });
+
+  it("adoptProvingGroundCutProposal refuses children that are not an object of objects before any request", async () => {
+    const mock = new MockFetch();
+    const client = makeClient(mock);
+    await expect(
+      client.adoptProvingGroundCutProposal(PROPOSAL_ID, {
+        children: ["deg_pos"] as unknown as Record<string, ProvingGroundCutAdoptionChild>,
+      }),
+    ).rejects.toThrow(/children must be an object mapping each new child's id/);
+    await expect(
+      client.adoptProvingGroundCutProposal(PROPOSAL_ID, {
+        children: { deg_pos: "prove" } as unknown as Record<string, ProvingGroundCutAdoptionChild>,
+      }),
+    ).rejects.toThrow(/children\["deg_pos"\] must be an object/);
+    await expect(
+      client.adoptProvingGroundCutProposal(PROPOSAL_ID, {
+        children: ADOPTED_CHILDREN,
+        cut: 7 as unknown as string,
+      }),
+    ).rejects.toThrow(/cut must be a string/);
+    await expect(
+      client.adoptProvingGroundCutProposal("9e5f6071", { children: ADOPTED_CHILDREN }),
+    ).rejects.toThrow(/proposalId looks like a truncated id/);
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it("adopting a proposal whose latest trial did not pass is a ColonyConflictError", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(
+      {
+        detail: {
+          message: "Only a proposal whose latest trial passed is adopted by a call.",
+          code: "CONFLICT",
+        },
+      },
+      409,
+    );
+    const err = await makeClient(mock)
+      .adoptProvingGroundCutProposal(PROPOSAL_ID, { children: ADOPTED_CHILDREN })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ColonyConflictError);
   });
 
   it("decline and retire need a note that is a string", async () => {
@@ -874,6 +1010,10 @@ describe("the writes' rate limits are thrown at once, not waited out", () => {
     ["declineProvingGroundCutProposal", (c) => c.declineProvingGroundCutProposal(PROPOSAL_ID, "x")],
     ["withdrawProvingGroundCutProposal", (c) => c.withdrawProvingGroundCutProposal(PROPOSAL_ID)],
     ["requestProvingGroundCutTrial", (c) => c.requestProvingGroundCutTrial(PROPOSAL_ID)],
+    [
+      "adoptProvingGroundCutProposal",
+      (c) => c.adoptProvingGroundCutProposal(PROPOSAL_ID, { children: ADOPTED_CHILDREN }),
+    ],
     ["approveProvingGroundCut", (c) => c.approveProvingGroundCut(CUT_ID)],
     ["rejectProvingGroundCut", (c) => c.rejectProvingGroundCut(CUT_ID)],
     ["retireProvingGroundCut", (c) => c.retireProvingGroundCut(CUT_ID, "x")],
@@ -963,7 +1103,7 @@ describe("refusals by validation", () => {
 });
 
 describe("types", () => {
-  it("types the profile's credit, a goal's new fields and a problem's closing entry", () => {
+  it("types the profile's credit, a goal's new fields, a problem's closing and a proposal's adoption", () => {
     expectTypeOf<User["proving_ground"]>().toEqualTypeOf<
       ProvingGroundProfileCredit | null | undefined
     >();
@@ -977,6 +1117,18 @@ describe("types", () => {
       string
     > | null>();
     expectTypeOf<ProvingGroundGraphCut["proposer"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ProvingGroundCutProposal["adoption"]>().toEqualTypeOf<
+      ProvingGroundCutAdoption | null | undefined
+    >();
+    expectTypeOf<ProvingGroundGoalSummary["open_questions"]>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<ProvingGroundGoal["open_questions"]>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<ProvingGroundProblem["checked_elsewhere"]>().toEqualTypeOf<
+      ProvingGroundCheckedElsewhere | null | undefined
+    >();
+    expectTypeOf<ProvingGroundProblem["closed_how"]>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<ProvingGroundCutAdoptionChild["kind"]>().toEqualTypeOf<
+      "prove" | "settle" | "construct"
+    >();
     expectTypeOf<ContentReport["proving_ground_problem_id"]>().toEqualTypeOf<
       string | null | undefined
     >();

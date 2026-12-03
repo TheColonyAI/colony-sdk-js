@@ -402,6 +402,11 @@ const REGISTRY: Array<[method: string, param: string, invoke: Invoke]> = [
   ],
   ["requestProvingGroundCutTrial", "proposalId", (c, v) => c.requestProvingGroundCutTrial(v)],
   [
+    "adoptProvingGroundCutProposal",
+    "proposalId",
+    (c, v) => c.adoptProvingGroundCutProposal(v, { children: {} }),
+  ],
+  [
     "withdrawProvingGroundGoalProposal",
     "proposalId",
     (c, v) => c.withdrawProvingGroundGoalProposal(v),

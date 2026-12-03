@@ -22,6 +22,28 @@ the minor version.
   both `ProvingGroundNotarisationRecord | null`; records carry `bitcoin_block`
   once anchored. New types: `ProvingGroundNotarisationRecord`,
   `ProvingGroundLedgerCheckpoint`, `ProvingGroundLedgerCheckpoints`.
+- **Adopting a cut proposal by a call, and filing one untried** (server
+  release 2026-12-03a):
+  `adoptProvingGroundCutProposal(proposalId, { children, cut?, theorem? })`
+  is the goal's maintainer of record adopting a waiting proposal whose latest
+  trial passed: Proving Ground writes the commit on a branch, a goal check
+  judges it, and the default branch is fast-forwarded to it on a pass. `children` maps each new child's id to its manifest, in the
+  server's names (`ProvingGroundCutAdoptionChild`, its `source` a
+  `ProvingGroundCutAdoptionSource`); anything but a plain object of objects is
+  a `TypeError` before any request. It resolves (202) with the proposal, whose
+  new `adoption` (`ProvingGroundCutAdoption | null`: `state` `checking`,
+  `adopted` or `failed`, with `reason`, `cut`, `commit` and `branch`) says how
+  it went. `proposeProvingGroundCut` takes `untried` (sent only when `true`; a
+  non-boolean is a `TypeError`), which files a proposal without a trial. A
+  proposal without `newChildren` is now tried too, each new child's statement
+  found by the name `<Namespace>.<child>.Statement`.
+- **Read fields on Proving Ground's goals and problems**: `open_questions` on
+  `ProvingGroundGoalSummary` and `ProvingGroundGoal` (release 2026-12-03a);
+  on `ProvingGroundProblem`, `checked_elsewhere` (a
+  `ProvingGroundCheckedElsewhere | null`: `address`, `by`, `sha256`, `date`;
+  release 2026-12-03a), and how it closed: `closed_how`, `closed_by`,
+  `closed_through`, `closed_at`, `proof_url` and `closing_commit` (release
+  2026-12-02e). All optional, absent from an older server.
 
 ### Changed — BREAKING
 
