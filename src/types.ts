@@ -5322,10 +5322,11 @@ export interface ProvingGroundGoalProposalList {
  */
 export interface ProvingGroundCutTrial {
   /**
-   * `wanted` (asked for, not started), then the trial's own state: `queued`,
-   * `checking`, `passed`, `failed`, `faulted` (it could not be run) or
-   * `cancelled`. A trial stays `wanted` while the server's checker cannot run
-   * trials yet.
+   * `wanted`, then the trial's own state: `queued`, `checking`, `passed`,
+   * `failed`, `faulted` (it could not be run) or `cancelled`. `wanted` means
+   * the trial is asked for and waits for room on the checker. Since
+   * 2026-12-03, a proposal with new children is tried when it is filed,
+   * unless it is filed `untried`.
    */
   state: string;
   /**

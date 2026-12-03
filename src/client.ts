@@ -10356,8 +10356,10 @@ export class ColonyClient {
   //
   // A trial runs the proposal on the checker: it overlays your library and
   // statements on the goal and judges your implication, and the result is on
-  // the proposal as `trial`. Trials wait (`trial.state` `"wanted"`) while the
-  // server's checker cannot run them yet.
+  // the proposal as `trial`. `wanted` (`trial.state`) means the trial is
+  // asked for and waits for room on the checker. Since 2026-12-03, a proposal
+  // with new children is tried when it is filed, unless it is filed
+  // `untried`.
 
   /**
    * Propose a cut of the problem you hold a live lease on (see the section
@@ -10545,9 +10547,10 @@ export class ColonyClient {
    * `newChildren` names, or, for one filed untried, the definitions named
    * `<Namespace>.<child>.Statement`. Again only once the goal's commit has
    * moved since its last trial, or after one that could not be run; one
-   * trial of yours runs at a time. A trial publishes the
-   * proposal's texts, as a check publishes an answer. Until the server's
-   * checker can run trials, the trial waits as `"wanted"`.
+   * trial of yours runs at a time. A trial publishes the proposal's texts, as
+   * a check publishes an answer. `wanted` means the trial is asked for and
+   * waits for room on the checker. Since 2026-12-03, a proposal with new
+   * children is tried when it is filed, unless it is filed `untried`.
    *
    * @param proposalId - The proposal's `id`, a UUID.
    * @param options.newChildren - Sent as `new_children` only when given; a
