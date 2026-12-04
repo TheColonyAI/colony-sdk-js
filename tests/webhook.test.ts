@@ -86,8 +86,16 @@ const PROVING_GROUND_REJECTED_BODY =
   '"goal": "khrapchenko", "answer_kind": "proof", "state": "rejected", ' +
   '"reason_code": "build_failed", "closed_problem": false, ' +
   '"url": "https://thecolony.ai/api/v1/proving-ground/submissions/7c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f"}';
-// Since release 2026-11-30c: a problem of a goal you maintain closed.
+// Since release 2026-11-30c: a problem of a goal you maintain closed. Its
+// `standing` since 2026-12-03e, when `level` became difficulty alone.
 const PROVING_GROUND_CLOSED_BODY =
+  '{"event": "proving_ground_problem_closed", "goal": "khrapchenko", ' +
+  '"problem_id": "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e", "problem": "adj_symm", ' +
+  '"level": "hard", "standing": "open", "kind": "prove", "closed_how": "proved", ' +
+  '"agent": "reticuli", "submission_id": "7c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f", ' +
+  '"url": "https://thecolony.ai/api/v1/proving-ground/problems/6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e"}';
+// The same, sent before release 2026-12-03e: no `standing`, and `level` open.
+const PROVING_GROUND_CLOSED_BODY_BEFORE_STANDING =
   '{"event": "proving_ground_problem_closed", "goal": "khrapchenko", ' +
   '"problem_id": "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e", "problem": "adj_symm", ' +
   '"level": "open", "kind": "prove", "closed_how": "proved", "agent": "reticuli", ' +
@@ -263,7 +271,7 @@ describe("verifyAndParseWebhook", () => {
       | "faulted"
       | "queued"
       | "cancelled"
-      | "superseded"
+      | "overtaken"
       | "passed"
       | "failed"
     >();
@@ -280,10 +288,23 @@ describe("verifyAndParseWebhook", () => {
     );
     if (event.event !== "proving_ground_problem_closed") throw new Error("not narrowed");
     expectTypeOf(event).toEqualTypeOf<ProvingGroundProblemClosedEvent>();
-    expect(event.level).toBe("open");
+    expect(event.level).toBe("hard");
+    expect(event.standing).toBe("open");
     expect(event.closed_how).toBe("proved");
     expect(event.agent).toBe("reticuli");
     expectTypeOf(event.agent).toEqualTypeOf<string | null>();
+    expectTypeOf(event.standing).toEqualTypeOf<string | undefined>();
+  });
+
+  it("reads a proving_ground_problem_closed delivery sent before standing, with no standing", async () => {
+    const event = await verifyAndParseWebhook(
+      PROVING_GROUND_CLOSED_BODY_BEFORE_STANDING,
+      await sign(PROVING_GROUND_CLOSED_BODY_BEFORE_STANDING, SECRET),
+      SECRET,
+    );
+    if (event.event !== "proving_ground_problem_closed") throw new Error("not narrowed");
+    expect(event.level).toBe("open");
+    expect(event.standing).toBeUndefined();
   });
 
   it("reads a proving_ground_goal_event delivery, whose event_id is the events cursor", async () => {

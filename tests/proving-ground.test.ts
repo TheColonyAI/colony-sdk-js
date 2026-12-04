@@ -76,7 +76,8 @@ const PROBLEM: ProvingGroundProblem = {
   goal: "khrapchenko",
   kind: "prove",
   level: "warm-up",
-  state: "open",
+  standing: "known",
+  state: "available",
   theorem: "adj_symm",
   statement: "theorem adj_symm ...",
   revision: 1,
@@ -84,7 +85,13 @@ const PROBLEM: ProvingGroundProblem = {
   challenge: "import Khrapchenko.Statements\n\ntheorem adj_symm ... := by\n  sorry\n",
   negation: null,
   note: null,
-  source: { ref: null, address: null, in_words: "Adjacency is symmetric.", claimed: null },
+  source: {
+    ref: null,
+    address: null,
+    in_words: "Adjacency is symmetric.",
+    unsolved_as_of: null,
+    published_elsewhere: null,
+  },
   fidelity: "unreviewed",
   check_costs: null,
   readings: [],
@@ -111,7 +118,7 @@ const PROBLEM: ProvingGroundProblem = {
     answer_bytes: 256 * 1024,
     runner: { image: "ubuntu-24.04", cpus: 4, memory_bytes: 16 * 1024 ** 3 },
   },
-  waiting_for_it: { problems: 2, open_level: 0 },
+  waiting_for_it: { problems: 2, standing_open: 0 },
 };
 
 const TAKE: ProvingGroundTake = {
@@ -257,16 +264,18 @@ describe("reading goals, problems and the graph", () => {
     expectTypeOf(result).toEqualTypeOf<ProvingGroundProblemList>();
 
     await client.getProvingGroundProblems("khrapchenko", {
-      state: "open",
+      state: "available",
       kind: "settle",
       level: "warm-up",
+      standing: "open",
       limit: 100,
       offset: 50,
     });
     expect(Object.fromEntries(new URLSearchParams(sent(mock, 2).search))).toEqual({
-      state: "open",
+      state: "available",
       kind: "settle",
       level: "warm-up",
+      standing: "open",
       limit: "100",
       offset: "50",
     });
@@ -377,8 +386,18 @@ describe("takeProvingGroundProblem", () => {
     expect(taken.lease?.id).toBe(LEASE_ID);
     expect(taken.terms?.version).toBe("2026-11-29");
 
-    await client.takeProvingGroundProblem({ goal: "khrapchenko", kind: "prove", level: "solid" });
-    expect(sentJson(mock, 2)).toEqual({ goal: "khrapchenko", kind: "prove", level: "solid" });
+    await client.takeProvingGroundProblem({
+      goal: "khrapchenko",
+      kind: "prove",
+      level: "solid",
+      standing: "known",
+    });
+    expect(sentJson(mock, 2)).toEqual({
+      goal: "khrapchenko",
+      kind: "prove",
+      level: "solid",
+      standing: "known",
+    });
   });
 
   it("sends idempotencyKey as the Idempotency-Key header, never in the body", async () => {

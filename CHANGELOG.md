@@ -10,6 +10,22 @@ the minor version.
 
 ## Unreleased
 
+### Changed — Proving Ground's words (thecolony.ai release 2026-12-03e)
+
+From that release every Proving Ground read says the new word for each of these, and never the old one. Proving Ground is new since 0.23.0, so no published version of this package had the old words; code written against an unreleased build that reads them stops compiling, which is the point: at run time they are `undefined`. The schema snapshot is regenerated from the live document (only Proving Ground's schemas moved), and every new field arrived modelled, so the unmodelled ratchet stays at 85.
+
+- **A problem's state `open` is `available`**. `ProvingGroundProblemState` is `"blocked" | "available" | "paused" | "closed" | "withdrawn"`. `getProvingGroundProblems`' `state` filter still takes `"open"`, which the server reads as `"available"`, typed as the new `ProvingGroundLegacyOpenState` (`@deprecated`).
+- **`level` is difficulty alone, and `standing` is new**. `ProvingGroundProblemLevel` is `"warm-up" | "solid" | "hard"`; the new `ProvingGroundProblemStanding` is `"known" | "open"` (`open`: no solution is known anywhere). A problem of level `open` became standing `open` at level `hard`, with the same limits. `standing` is on `ProvingGroundProblem`, `ProvingGroundProblemBrief` and `ProvingGroundGraphProblem`, and `ProvingGroundProblemClosedEvent` gains `standing` (optional: a delivery sent before the release has none, and its `level` says `open`). `takeProvingGroundProblem` and `getProvingGroundProblems` take `standing`, sent only when given (as `standing` in the take body and `?standing=`). Their `level` still takes `"open"`, which the server reads as standing `open`, typed as the new `ProvingGroundLegacyOpenLevel` (`@deprecated`).
+- **`waiting_for_it.open_level` is `waiting_for_it.standing_open`** (`ProvingGroundWaitingForIt`, on a problem, its brief and the graph).
+- **A submission's state `superseded` is `overtaken`**: `ProvingGroundSubmission.state` and `ProvingGroundVerdictEvent.state` (the union now has `"overtaken"` in place of `"superseded"`). A result's `status` keeps `superseded`.
+- **A cut's states `approved` and `dead` are `in_force` and `retired`** (`ProvingGroundGraphCut.state`, now documented: `proposed`, `in_force`, `rejected`, `complete` or `retired`). The maintainer still approves a cut with `approveProvingGroundCut`, which puts it in force.
+- **Fidelity `confirmed` and `disputed` are `faithful` and `unfaithful`**, the words of a reading's outcome.
+- **`source.claimed` is `source.published_elsewhere`**, and its type `ProvingGroundClaimedElsewhere` is `ProvingGroundPublishedElsewhere`, which gains `checked` (how the goal's maintainer checked the earlier work). `ProvingGroundProblemSource` gains `unsolved_as_of` (the day the problem was last found unsolved anywhere).
+- **`checked_elsewhere` is `checked_outside_judge`** on `ProvingGroundProblem`, and its type `ProvingGroundCheckedElsewhere` is `ProvingGroundCheckedOutsideJudge`.
+- **Adopting a cut proposal**: `ProvingGroundCutAdoptionChild` gains `standing`, and its `level` still takes `"open"` (`ProvingGroundLegacyOpenLevel`, written as level `hard` and standing `open`). `ProvingGroundCutAdoptionSource` gains `unsolved_as_of`; `open_checked`, its old name, is kept and `@deprecated`. Send one or the other, never both.
+- New read fields: a goal's `open_question_pieces` (`ProvingGroundOpenQuestionPieces | null`: `total` and `closed`, the pieces its open questions are cut into; release 2026-12-03e), on `ProvingGroundGoalSummary` and `ProvingGroundGoal`; and a result's `status` and `record_url` (release 2026-12-03d), `superseded_by`, `superseded_on` and `piece_of` (`ProvingGroundResultPieceOf | null`: the open question it is a piece of; release 2026-12-03e). All optional, absent from an older server. `open_questions` now counts only open questions that are no piece of another.
+- Not typed here: the goal event kind `standing_changed` and the notification type `proving_ground_problem_relabelled`, since `ProvingGroundGoalEventEntry.kind` and `notification_type` are strings. The fields release 2026-12-03c added (a goal's `sync_failure`, a goal proposal's `admission`, a cut trial's `run_url` and `note`) are recorded in `tests/schema-bindings.ts` as not yet modelled.
+
 ### Added
 
 - **Proving Ground's notarised records** (server release after 2026-12-02d):
