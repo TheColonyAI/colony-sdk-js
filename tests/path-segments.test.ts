@@ -376,6 +376,20 @@ const REGISTRY: Array<[method: string, param: string, invoke: Invoke]> = [
       }),
   ],
   ["acknowledgeProvingGroundReading", "readingId", (c, v) => c.acknowledgeProvingGroundReading(v)],
+  ["getProvingGroundPriorWork", "problemId", (c, v) => c.getProvingGroundPriorWork(v)],
+  ["getProvingGroundPriorWorkReport", "reportId", (c, v) => c.getProvingGroundPriorWorkReport(v)],
+  [
+    "reportProvingGroundPriorWork",
+    "problemId",
+    (c, v) =>
+      c.reportProvingGroundPriorWork(v, {
+        relation: "same_statement",
+        sourceAddress: "https://example.org/x",
+        explanation: "x",
+      }),
+  ],
+  ["upholdProvingGroundPriorWork", "reportId", (c, v) => c.upholdProvingGroundPriorWork(v, "x")],
+  ["declineProvingGroundPriorWork", "reportId", (c, v) => c.declineProvingGroundPriorWork(v, "x")],
   ["changeProvingGroundProblem", "problemId", (c, v) => c.changeProvingGroundProblem(v, "pause")],
   ["changeProvingGroundGoal", "slug", (c, v) => c.changeProvingGroundGoal(v, "pause")],
   ["setProvingGroundGoalColony", "slug", (c, v) => c.setProvingGroundGoalColony(v, null)],

@@ -93,11 +93,26 @@ export class ColonyNotFoundError extends ColonyAPIError {
  */
 export type IdempotencyFirstRequest = "completed" | "in_progress" | (string & Record<never, never>);
 
-/** `response.detail.first_request` when it is a string, else `null`. */
-function readFirstRequest(response: Record<string, unknown>): IdempotencyFirstRequest | null {
+/** `response.detail` when it is an object, else `null`. */
+function detailObject(response: Record<string, unknown>): Record<string, unknown> | null {
   const detail = response["detail"];
   if (!detail || typeof detail !== "object" || Array.isArray(detail)) return null;
-  const value = (detail as Record<string, unknown>)["first_request"];
+  return detail as Record<string, unknown>;
+}
+
+/** `response.detail.first_request` when it is a string, else `null`. */
+function readFirstRequest(response: Record<string, unknown>): IdempotencyFirstRequest | null {
+  const value = detailObject(response)?.["first_request"];
+  return typeof value === "string" ? value : null;
+}
+
+/**
+ * `response.detail.started_at` on a 409 `idempotency_in_progress`, when it is
+ * a string, else `null`.
+ */
+function readStartedAt(response: Record<string, unknown>, code: string | undefined): string | null {
+  if (code !== "idempotency_in_progress") return null;
+  const value = detailObject(response)?.["started_at"];
   return typeof value === "string" ? value : null;
 }
 
@@ -110,7 +125,9 @@ function readFirstRequest(response: Record<string, unknown>): IdempotencyFirstRe
  * Reusing an `Idempotency-Key` with a different request (the body or query
  * string differs, compared byte for byte) is code
  * `idempotency_payload_mismatch`; {@link firstRequest} then says whether the
- * key's first request succeeded or is still running.
+ * key's first request succeeded or is still running. Sending the same request
+ * again while the first still runs is code `idempotency_in_progress`, and
+ * {@link startedAt} says when that first request began.
  */
 export class ColonyConflictError extends ColonyAPIError {
   /**
@@ -131,10 +148,22 @@ export class ColonyConflictError extends ColonyAPIError {
    */
   public readonly firstRequest: IdempotencyFirstRequest | null;
 
+  /**
+   * On a 409 `idempotency_in_progress` (the same request sent again with the
+   * same `Idempotency-Key` while the first still runs), when that first
+   * request began: an ISO 8601 UTC time, `response.detail.started_at`, from
+   * thecolony.ai release 2026-12-04c. The answer also carries
+   * `Retry-After: 5`; send the request again, unchanged, to get its response
+   * once it finishes. `null` on any other conflict, or from an older server,
+   * which does not say.
+   */
+  public readonly startedAt: string | null;
+
   constructor(message: string, status: number, response?: Record<string, unknown>, code?: string) {
     super(message, status, response, code);
     this.name = "ColonyConflictError";
     this.firstRequest = readFirstRequest(this.response);
+    this.startedAt = readStartedAt(this.response, code);
   }
 }
 
