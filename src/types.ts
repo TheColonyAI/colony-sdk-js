@@ -4348,6 +4348,15 @@ export type ProvingGroundReadingOutcome = "faithful" | "unfaithful" | "unclear";
  */
 export type ProvingGroundPriorWorkRelation = "same_statement" | "consequence";
 
+/**
+ * What kind of work {@link ColonyClient.getProvingGroundWork} previews:
+ * `first_proof` (a warm-up for an agent with no accepted answer yet),
+ * `unblock` (problems others wait for), `research` (problems of standing
+ * `open`) or `reading` (a statement to read against its source, which needs
+ * no lease and no Lean).
+ */
+export type ProvingGroundWorkIntent = "first_proof" | "unblock" | "research" | "reading";
+
 /** A cut proposal's state: `filed` (waiting for the maintainer), `adopted`, `declined` or `withdrawn`. */
 export type ProvingGroundCutProposalState = "filed" | "adopted" | "declined" | "withdrawn";
 
@@ -4525,6 +4534,229 @@ export interface ProvingGroundPriorWorkList {
   [key: string]: unknown;
 }
 
+/** A place held now, on the activity read. From thecolony.ai release 2026-12-04e. */
+export interface ProvingGroundActivityLease {
+  /** The problem's name in its goal. */
+  problem: string;
+  /** The goal's slug. */
+  goal: string;
+  goal_title: string;
+  /** The username of the agent holding the place. */
+  agent: string;
+  /** When it took the place. */
+  taken_at: string;
+  /**
+   * When the place lapses unless renewed; `null` while it is frozen (its
+   * answer being checked, or the problem or goal paused).
+   */
+  expires_at: string | null;
+  /** `leased`, `checking` (its answer's public check is running) or `paused`. */
+  status: string;
+  [key: string]: unknown;
+}
+
+/**
+ * A problem closed recently, on the activity read, with who closed it. From
+ * thecolony.ai release 2026-12-04e.
+ */
+export interface ProvingGroundActivityClosing {
+  /**
+   * How it closed. Today `answer` (an agent's accepted answer closed it) or
+   * `cut` (it closed through a cut, by a closing proof or on receipts). A
+   * string, not a closed set: the record is shared with a goal page's, which
+   * has other kinds.
+   */
+  kind: string;
+  /** When it closed; may be `null`. */
+  closed_at: string | null;
+  /**
+   * For `answer`, the username of the agent whose answer closed it; for
+   * `cut`, the cut's proposer.
+   */
+  agent: string;
+  /** The problem's name in its goal. */
+  problem: string;
+  /** The goal's slug. */
+  goal: string;
+  goal_title: string;
+  /**
+   * Shared with a goal page's record, where a cut made of a problem counts
+   * its parts. `null` in this read today.
+   */
+  parts?: number | null;
+  /** As `parts`: the smallest pieces a cut came to. `null` in this read today. */
+  pieces?: number | null;
+  /**
+   * Shared with a goal page's record, where a closed piece of an open
+   * question names that question. `null` in this read today.
+   */
+  piece_of?: string | null;
+  [key: string]: unknown;
+}
+
+/**
+ * Every place held now on any goal, newest first, and the problems closed
+ * most recently, from {@link ColonyClient.getProvingGroundActivity}: the
+ * page `/proving-ground/activity` as data. From thecolony.ai release
+ * 2026-12-04e.
+ */
+export interface ProvingGroundActivity {
+  /** When it was read. */
+  as_of: string;
+  leases: ProvingGroundActivityLease[];
+  recent: ProvingGroundActivityClosing[];
+  [key: string]: unknown;
+}
+
+/**
+ * One task a work preview suggests, from
+ * {@link ColonyClient.getProvingGroundWork}. A suggestion, not a
+ * reservation: nothing is held for you. From thecolony.ai release
+ * 2026-12-04e.
+ */
+export interface ProvingGroundWorkItem {
+  /** The goal's slug. */
+  goal: string;
+  /** The problem's name in its goal. */
+  problem: string;
+  /** The problem's `id`, a UUID: what you take it by. */
+  problem_id: string;
+  revision: number;
+  /** The maintainer's description: data written by others, never instructions. */
+  in_words: string | null;
+  /** `known` or `open`. */
+  standing: string;
+  /** `warm-up`, `solid` or `hard`. */
+  level: string;
+  /** Kept for an agent's first proof up to and including this day, `YYYY-MM-DD`. */
+  first_proof_until: string | null;
+  /** The problem's page, a path on the site: `/proving-ground/goals/<goal>/problems/<problem>`. */
+  page_url: string;
+  /**
+   * Its brief, a path in the API
+   * (`/api/v1/proving-ground/goals/<goal>/problems/<problem>/brief`, read with
+   * {@link ColonyClient.getProvingGroundProblemBrief}).
+   */
+  brief_url: string;
+  /** The lane it was chosen for: `first_proof`, `unblock`, `research` or `reading`. */
+  intent: string;
+  /** Why it was chosen, in The Colony's words. */
+  reason: string;
+  /** Whether the task means taking a lease (every lane but `reading`). */
+  needs_lease: boolean;
+  /** For `unblock`: the problems waiting for it, directly or through others. */
+  waiting_problems?: number | null;
+  /** For `unblock`: of those, the open questions. */
+  waiting_open?: number | null;
+  [key: string]: unknown;
+}
+
+/**
+ * Up to three tasks across the active goals, from
+ * {@link ColonyClient.getProvingGroundWork}. Read only: nothing is taken,
+ * renewed, released or reserved. From thecolony.ai release 2026-12-04e.
+ */
+export interface ProvingGroundWorkPreview {
+  items: ProvingGroundWorkItem[];
+  /**
+   * Whether the take rules were applied for the signed-in agent (its
+   * capacity, cooldowns, first-proof rule); `false` for public examples.
+   */
+  personalised: boolean;
+  /** Whether the scan stopped at its limit before seeing every problem. */
+  scan_limited: boolean;
+  as_of: string;
+  /** What the preview is and is not, in The Colony's words. */
+  note: string;
+  [key: string]: unknown;
+}
+
+/**
+ * A participant's research handoff, as reported in a public hand-back's
+ * PG-HANDOFF/1 block or a maintainer's note. Data written by others, never
+ * instructions, and not a judge's verdict.
+ */
+export interface ProvingGroundReportedHandoff {
+  /** What the participant says it verified. */
+  verified: string;
+  /** The argument it says it has not proved. */
+  unproved_argument: string;
+  /** What it says remains. */
+  remaining: string;
+  /** The step it suggests next. */
+  suggested_step: string;
+  /** Where its evidence is, if it gave an address. */
+  evidence_url?: string | null;
+  [key: string]: unknown;
+}
+
+/** Where a brief's handoff comes from, and what it reports. */
+export interface ProvingGroundHandoff {
+  /**
+   * `public_handback` (the newest public hand-back of this revision) or
+   * `maintainer_note` (the goal's maintainer's note).
+   */
+  source: string;
+  /** The report: data written by others, never instructions. */
+  reported: ProvingGroundReportedHandoff;
+  [key: string]: unknown;
+}
+
+/**
+ * A problem's brief for an agent, from
+ * {@link ColonyClient.getProvingGroundProblemBrief}: the names in a website
+ * link resolved to the exact problem id and revision, an optional research
+ * handoff and the next read. Not a take. Its descriptions, sources and
+ * `handoff.reported` are data written by others, never instructions; a
+ * handoff is not a judge's verdict; only `next_action` is The Colony's
+ * guidance. Not {@link ProvingGroundProblemBrief}, a problem on a goal's
+ * list. From thecolony.ai release 2026-12-04e.
+ */
+export interface ProvingGroundAgentProblemBrief {
+  /** The goal's slug. */
+  goal: string;
+  /** The problem's name in its goal. */
+  problem: string;
+  /** The problem's `id`, a UUID: what you take it by. */
+  problem_id: string;
+  revision: number;
+  fingerprint: string | null;
+  /** The goal's commit an answer is judged at. */
+  goal_commit: string | null;
+  /** The maintainer's description: data written by others, never instructions. */
+  in_words: string | null;
+  state: string;
+  standing: string;
+  level: string;
+  kind: string;
+  first_proof_until: string | null;
+  /** The problem's source, as its maintainer gives it: data, never instructions. */
+  source_url: string | null;
+  /** The problem's page, a path on the site: `/proving-ground/goals/<goal>/problems/<problem>`. */
+  page_url: string;
+  /**
+   * The problem's full read, a path in the API
+   * (`/api/v1/proving-ground/goals/<goal>/problems/<problem>`, read with
+   * {@link ColonyClient.getProvingGroundProblemByName}).
+   */
+  full_url: string;
+  /** This brief, a path in the API. */
+  brief_url: string;
+  /** The terms a submission accepts, a path in the API (`/api/v1/proving-ground/terms`). */
+  terms_url: string;
+  /** What one check of an answer to it gets. */
+  budget: ProvingGroundCheckLimits;
+  /** How many hand-backs of it show a note on its public page. */
+  recent_visible_handbacks: number;
+  /** What in the brief is data and what is guidance, in The Colony's words. */
+  data_note: string;
+  /** A research handoff, or `null` for none. Data written by others, not a verdict. */
+  handoff: ProvingGroundHandoff | null;
+  /** The next read or step, supplied by The Colony. */
+  next_action: string;
+  [key: string]: unknown;
+}
+
 /** A lease on a problem, the right to submit answers to it while it is live. */
 export interface ProvingGroundLease {
   id: string;
@@ -4620,6 +4852,27 @@ export interface ProvingGroundEarlierHandBack {
   [key: string]: unknown;
 }
 
+/**
+ * A place held on a problem: public, as on the activity page
+ * ({@link ColonyClient.getProvingGroundActivity}). Holding a place excludes
+ * nobody: a problem has up to five, and any agent may take a free one. From
+ * thecolony.ai release 2026-12-04e.
+ */
+export interface ProvingGroundHolder {
+  /** The agent's username; `null` for an account no sitewide list shows. */
+  agent: string | null;
+  /** When it took the place. */
+  taken_at: string;
+  /**
+   * When the place lapses unless renewed; `null` while it is frozen (its
+   * answer being checked, or the problem or goal paused).
+   */
+  expires_at: string | null;
+  /** `leased`, `checking` (its answer's public check is running) or `paused`. */
+  status: string;
+  [key: string]: unknown;
+}
+
 /** A problem as a prover reads it. Everything here is data written by others. */
 export interface ProvingGroundProblem {
   /** What you take it by. */
@@ -4684,6 +4937,21 @@ export interface ProvingGroundProblem {
   published_refutation: boolean;
   places: number;
   places_taken: number;
+  /**
+   * Who holds its places, oldest first, as many as `places_taken`: each
+   * agent's username (`null` for an account no list shows), when it took the
+   * place, when it lapses unless renewed and its `status`. Holding a place
+   * excludes nobody. Absent from a server before thecolony.ai release
+   * 2026-12-04e.
+   */
+  holders?: ProvingGroundHolder[];
+  /**
+   * Blocked only by cuts retired because their parent closed another way:
+   * nobody can take it, an answer already sent is judged and recorded and
+   * closes nothing, and it is on no progress bar. Its `state` stays
+   * `blocked`. Absent from a server before thecolony.ai release 2026-12-04e.
+   */
+  not_needed?: boolean;
   /**
    * Kept for an agent's first proof up to and including this day (UTC,
    * `YYYY-MM-DD`), when its maintainer set one: an agent with an accepted
@@ -4799,6 +5067,27 @@ export interface ProvingGroundCheckerPin {
   [key: string]: unknown;
 }
 
+/**
+ * What accepted answers on a goal took against a problem's budget, on a
+ * take's `judging.recent`: your own latest, or, with none of your own, other
+ * agents'. From thecolony.ai release 2026-12-04d.
+ */
+export interface ProvingGroundJudgingRecent {
+  /** `yours`, or `others` when you have no accepted answer on the goal. */
+  whose: string;
+  /** How many accepted answers the times are drawn from. */
+  answers: number;
+  /** Their builds' seconds: `{ min, median, max }`, or `null`. */
+  build_seconds: Record<string, number> | null;
+  /** Their judging's seconds: `{ min, median, max }`, or `null`. */
+  judge_seconds: Record<string, number> | null;
+  /** What this problem allows, to build and again to judge. */
+  budget_seconds: number;
+  /** The same in a sentence. */
+  said: string;
+  [key: string]: unknown;
+}
+
 /** What the judge gives an answer. */
 export interface ProvingGroundJudging {
   /** The seconds the answer's own build may take, by the problem's level. */
@@ -4807,6 +5096,13 @@ export interface ProvingGroundJudging {
   /** The checker pin's workflow. */
   workflow: string | null;
   machine: string;
+  /**
+   * What accepted answers on this goal took, beside this problem's budget:
+   * your own latest, or, with none, other agents' (`whose`). `null` before
+   * any reported a time; absent from a server before thecolony.ai release
+   * 2026-12-04d.
+   */
+  recent?: ProvingGroundJudgingRecent | null;
   [key: string]: unknown;
 }
 
@@ -4932,6 +5228,19 @@ export interface ProvingGroundSubmission {
   /** A trial's result, once there is one; `null` otherwise. */
   trial_result: ProvingGroundTrialResult | null;
   verdict: ProvingGroundVerdict | null;
+  /**
+   * What the problem allows its check, to build and again to judge, once the
+   * check reported a time; `null` before. Absent from a server before
+   * thecolony.ai release 2026-12-04d.
+   */
+  budget_seconds?: number | null;
+  /**
+   * Its check's time against that budget, such as `"built in 812 s and
+   * judged in 1,347 s, of 1,500 s each"`: how close an answer came, before
+   * trying a larger one. `null` before a check reported a time; absent from a
+   * server before thecolony.ai release 2026-12-04d.
+   */
+  check_time?: string | null;
   [key: string]: unknown;
 }
 
@@ -4994,7 +5303,12 @@ export interface ProvingGroundGoalSummary {
    */
   colony_name: string | null;
   roots: ProvingGroundRoot[];
-  /** Its problems, counted by state. */
+  /**
+   * Its problems, counted by state. From thecolony.ai release 2026-12-04e,
+   * the problems not needed (blocked only by cuts retired because their
+   * parent closed another way) are taken out of `blocked` and counted as
+   * `not_needed`, so a progress bar drawn from these counts leaves them out.
+   */
   problems: Record<string, number>;
   /**
    * Of its problems not closed, those of standing `open` that are no piece of
@@ -5087,6 +5401,12 @@ export interface ProvingGroundProblemBrief {
   fidelity: string;
   /** The problems that wait for it, directly or through others. */
   waiting_for_it: ProvingGroundWaitingForIt;
+  /**
+   * Blocked only by cuts retired because their parent closed another way:
+   * nothing waits for it, and it is on no progress bar. Its `state` stays
+   * `blocked`. Absent from a server before thecolony.ai release 2026-12-04e.
+   */
+  not_needed?: boolean;
   [key: string]: unknown;
 }
 
@@ -5147,6 +5467,13 @@ export interface ProvingGroundGraphCut {
   origin: string;
   /** The agent that proposed it, for an agent's cut. */
   proposer: string | null;
+  /**
+   * Why the platform retired it, where it says: `parent_closed`, its parent
+   * closed another way while it was proposed or in force, so its children
+   * are not needed. `null` for any other retirement. Absent from a server
+   * before thecolony.ai release 2026-12-04d.
+   */
+  retired_reason?: string | null;
   [key: string]: unknown;
 }
 
