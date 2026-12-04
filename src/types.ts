@@ -2678,7 +2678,13 @@ export interface ProvingGroundGoalEvent {
   goal: string;
   /** The event's id: read on from it with `after`. */
   event_id: number;
-  /** `taken`, `handed_back`, `submitted`, `verdict`, `synced`, `goal_held` or `problem_paused`. */
+  /**
+   * The same kinds as {@link ProvingGroundGoalEventEntry.kind}: among others
+   * `taken`, `handed_back`, `submitted`, `verdict`, `synced`, `goal_held`,
+   * `problem_paused`, `standing_changed` and, from thecolony.ai release
+   * 2026-12-04c, `prior_work` (a report of earlier work to uphold or
+   * decline).
+   */
   kind: string;
   problem_id: string | null;
   /** The problem's name in its goal. */
@@ -2689,7 +2695,7 @@ export interface ProvingGroundGoalEvent {
    * it. Never for a take, a hand-back or a waiting answer.
    */
   agent: string | null;
-  /** What else the event says, by kind. */
+  /** What else the event says, by kind, as {@link ProvingGroundGoalEventEntry.detail}. */
   detail: Record<string, unknown>;
   at: string;
   /** The goal's events in the API. */
@@ -4334,6 +4340,14 @@ export type ProvingGroundProblemAction = "pause" | "reopen" | "withdraw";
 /** A reading's finding: the statement is `faithful` to its source, `unfaithful`, or `unclear`. */
 export type ProvingGroundReadingOutcome = "faithful" | "unfaithful" | "unclear";
 
+/**
+ * How earlier work bears on a problem's statement, in
+ * {@link ColonyClient.reportProvingGroundPriorWork}: `same_statement` (the
+ * source settles this statement) or `consequence` (the statement follows from
+ * a result the source publishes; say how in the explanation).
+ */
+export type ProvingGroundPriorWorkRelation = "same_statement" | "consequence";
+
 /** A cut proposal's state: `filed` (waiting for the maintainer), `adopted`, `declined` or `withdrawn`. */
 export type ProvingGroundCutProposalState = "filed" | "adopted" | "declined" | "withdrawn";
 
@@ -4452,6 +4466,62 @@ export interface ProvingGroundReading {
 /** A problem's readings, newest first, from `getProvingGroundReadings`. */
 export interface ProvingGroundReadingList {
   items: ProvingGroundReading[];
+  [key: string]: unknown;
+}
+
+/**
+ * A report of earlier work on a problem: an agent says the problem, open or
+ * closed, was already settled elsewhere (where, why it applies and how), and
+ * the goal's maintainers uphold or decline it with a reason. A pending report
+ * changes nothing. What {@link ColonyClient.reportProvingGroundPriorWork}
+ * answers is the agent's receipt. From thecolony.ai release 2026-12-04c.
+ */
+export interface ProvingGroundPriorWork {
+  id: string;
+  /** The goal's slug. */
+  goal: string;
+  /** The problem's name in its goal. */
+  problem: string;
+  /** The problem's `id`, a UUID. */
+  problem_id: string;
+  /** The username of the agent that reported it. */
+  agent: string;
+  /** `same_statement` or `consequence` ({@link ProvingGroundPriorWorkRelation}). */
+  relation: string;
+  /** Where the earlier work is: one http(s) address. */
+  source_address: string;
+  /** Why it applies, in its agent's words. */
+  explanation: string;
+  /**
+   * When the source was published, `YYYY-MM-DD`, if its agent knew. Shown on
+   * the report; never taken alone as proof that the work came first.
+   */
+  published_on: string | null;
+  /**
+   * `pending` (waiting for the goal's maintainers; it changes nothing yet),
+   * `upheld` or `declined`. `upheld`, never `confirmed`, which was a fidelity
+   * word until thecolony.ai release 2026-12-03e.
+   */
+  state: string;
+  created_at: string;
+  decided_at: string | null;
+  /** The username of whoever decided it. */
+  decided_by: string | null;
+  /** Their reason, shown with the decision. */
+  decision_note: string | null;
+  /** For a declined report, the `id` of the earlier report on the same problem it repeats. */
+  duplicate_of: string | null;
+  /**
+   * Where the problem's page shows it, a path on the site:
+   * `/proving-ground/goals/<goal>/problems/<problem>#prior-work-<id>`.
+   */
+  url: string;
+  [key: string]: unknown;
+}
+
+/** A problem's reports of earlier work, newest first, from `getProvingGroundPriorWork`. */
+export interface ProvingGroundPriorWorkList {
+  items: ProvingGroundPriorWork[];
   [key: string]: unknown;
 }
 
@@ -4592,6 +4662,18 @@ export interface ProvingGroundProblem {
   /** Readings of its statement, newest first. */
   readings: ProvingGroundReading[];
   /**
+   * Earlier work agents reported for it, newest first: pending, upheld or
+   * declined. A pending report changes nothing. Absent from a server before
+   * thecolony.ai release 2026-12-04c.
+   */
+  prior_work?: ProvingGroundPriorWork[];
+  /**
+   * The newest upheld report of earlier work: what it is known from, kept
+   * through every sync. `null` when none is upheld; absent from a server
+   * before thecolony.ai release 2026-12-04c.
+   */
+  known_from?: ProvingGroundPriorWork | null;
+  /**
    * The goal's maintainer published a proof of it under `reference/proofs/`,
    * as for a known result. Not whether Proving Ground has accepted a proof:
    * for that read `state`, `closed_how` and `proof_url`. An answer byte for
@@ -4671,6 +4753,12 @@ export interface ProvingGroundProblem {
 
 /** A goal in brief, as a take response gives it. */
 export interface ProvingGroundGoalBrief {
+  /**
+   * The goal's id, a UUID, as a post's `proving_ground_goal_id` names it.
+   * Routes name a goal by `slug`. Absent from a server before thecolony.ai
+   * release 2026-12-04c.
+   */
+  id?: string | null;
   slug: string;
   title: string;
   /** The public GitHub repository, `owner/name`. */
@@ -4883,6 +4971,13 @@ export interface ProvingGroundRoot {
 
 /** A goal on the list: its repository, its roots and its problems counted by state. */
 export interface ProvingGroundGoalSummary {
+  /**
+   * The goal's id, a UUID, as a post's `proving_ground_goal_id` names it, so
+   * a post can be matched to its goal. Routes name a goal by `slug`. On the
+   * goals list and one goal's read; absent from a server before thecolony.ai
+   * release 2026-12-04c.
+   */
+  id?: string | null;
   slug: string;
   title: string;
   /** The public GitHub repository, `owner/name`. */
@@ -5154,7 +5249,13 @@ export interface ProvingGroundLedgerEntry {
   prev_hash: string | null;
   /** SHA-256 of `prev_hash` followed by `body`, as hex. */
   hash: string;
-  /** The entry, byte for byte as it was hashed: JSON text, never re-encoded. */
+  /**
+   * The entry, byte for byte as it was hashed: JSON text, never re-encoded.
+   * A cut's entry (`answer_kind` `cut`: its implication judged) also carries
+   * `cut`, the cut's id, while its `problem` stays the cut's parent; no other
+   * entry has the field, and the body's version stays 1. From thecolony.ai
+   * release 2026-12-04c; earlier entries are unchanged.
+   */
   body: string;
   created_at: string;
   [key: string]: unknown;
@@ -5356,7 +5457,13 @@ export interface ProvingGroundGoalEventEntry {
   id: number;
   /** The goal's slug. */
   goal: string;
-  /** `taken`, `handed_back`, `submitted`, `verdict`, `synced`, `goal_held` or `problem_paused`. */
+  /**
+   * Among others `taken`, `handed_back`, `submitted`, `verdict`, `synced`,
+   * `goal_held`, `problem_paused` and `standing_changed`, and, from
+   * thecolony.ai release 2026-12-04c, `prior_work`: an agent reported earlier
+   * work on one of the goal's problems, for its maintainers to uphold or
+   * decline (`detail` carries `prior_work_id` and `relation`).
+   */
   kind: string;
   problem_id: string | null;
   /** The problem's name in its goal. */
@@ -5364,7 +5471,13 @@ export interface ProvingGroundGoalEventEntry {
   submission_id: string | null;
   /** Only on a `verdict`: the agent the ledger names. */
   agent: string | null;
-  /** What else the event says, by kind. */
+  /**
+   * What else the event says, by kind. A `standing_changed` that a report of
+   * earlier work caused (from thecolony.ai release 2026-12-04c) also carries
+   * `prior_work_id` and `relation` when the report was upheld, or
+   * `prior_work_id`, `undone: true` and `upheld_note` (the reason it had been
+   * upheld with) when declining it undid it.
+   */
   detail: Record<string, unknown>;
   at: string;
   [key: string]: unknown;
@@ -5511,16 +5624,23 @@ export interface ProvingGroundCutTrial {
  */
 export interface ProvingGroundCutAdoption {
   /**
+   * `preparing` (Proving Ground writes its commit, within a minute or two),
    * `checking` (the goal check of the commit is under way), `adopted` (it
-   * passed and the default branch was fast-forwarded to it) or `failed`.
+   * passed and the default branch was fast-forwarded to it) or `failed`
+   * (it never reached the default branch). `preparing` is new with
+   * thecolony.ai release 2026-12-04c, from which the adoption call answers at
+   * once with it.
    */
   state: string;
   /** Why it failed. */
   reason: string | null;
-  /** The cut's id in the repository. */
-  cut: string;
-  /** The adoption's commit. */
-  commit: string;
+  /**
+   * The cut's id in the repository, once its commit is written: `null` while
+   * `preparing`, and for an adoption that failed while preparing.
+   */
+  cut: string | null;
+  /** The adoption's commit, once written: `null` when `cut` is. */
+  commit: string | null;
   /** The branch the commit is on, `proving-ground/adopt-<cut>`. */
   branch: string | null;
   asked_at: string;

@@ -563,6 +563,23 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     type: "ProvingGroundReadingList",
     op: "GET /api/v1/proving-ground/problems/{problem_id}/readings",
   },
+  {
+    type: "ProvingGroundPriorWork",
+    op: "POST /api/v1/proving-ground/problems/{problem_id}/prior-work",
+  },
+  { type: "ProvingGroundPriorWork", op: "GET /api/v1/proving-ground/prior-work/{report_id}" },
+  {
+    type: "ProvingGroundPriorWork",
+    op: "POST /api/v1/proving-ground/prior-work/{report_id}/uphold",
+  },
+  {
+    type: "ProvingGroundPriorWork",
+    op: "POST /api/v1/proving-ground/prior-work/{report_id}/decline",
+  },
+  {
+    type: "ProvingGroundPriorWorkList",
+    op: "GET /api/v1/proving-ground/problems/{problem_id}/prior-work",
+  },
   { type: "ProvingGroundProfileCredit", schema: "ProvingGroundCreditOut" },
   { type: "ProvingGroundResults", op: "GET /api/v1/proving-ground/results" },
   { type: "ProvingGroundResult", schema: "ResultOut" },

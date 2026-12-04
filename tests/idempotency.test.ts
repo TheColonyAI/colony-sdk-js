@@ -14,7 +14,9 @@
  * `lastResponseIdempotencySkipped` read from those headers on success and on
  * error, reset by the next request (including one that never gets an
  * answer), and `ColonyConflictError.firstRequest` read from the 409's detail,
- * `null` when it is absent.
+ * `null` when it is absent. Sending the same request again while the first
+ * still runs is a 409 `idempotency_in_progress`, whose `started_at` (from
+ * release 2026-12-04c) is `ColonyConflictError.startedAt`.
  *
  * The `expectTypeOf` lines are checked by `tsc` (`npm run typecheck`), not
  * vitest.
@@ -258,6 +260,61 @@ describe("ColonyConflictError.firstRequest", () => {
   });
 });
 
+const IN_PROGRESS = (startedAt?: unknown) =>
+  JSON.stringify({
+    detail: {
+      message:
+        "A request with this Idempotency-Key began at 16:18:02 UTC and is still being processed.",
+      code: "idempotency_in_progress",
+      ...(startedAt === undefined ? {} : { started_at: startedAt }),
+    },
+  });
+
+describe("ColonyConflictError.startedAt", () => {
+  it("is when the first request began, on a 409 idempotency_in_progress that says so", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.respond(
+      () =>
+        new Response(IN_PROGRESS("2026-12-04T16:18:02Z"), {
+          status: 409,
+          headers: { "Content-Type": "application/json", "Retry-After": "5" },
+        }),
+    );
+    const err = await send(makeClient(mock)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ColonyConflictError);
+    const conflict = err as ColonyConflictError;
+    expect(conflict.code).toBe("idempotency_in_progress");
+    expect(conflict.startedAt).toBe("2026-12-04T16:18:02Z");
+    expect(conflict.firstRequest).toBeNull();
+  });
+
+  it("is null from a server before 2026-12-04c, which leaves it out", () => {
+    const err = buildApiError(409, IN_PROGRESS(), "HTTP 409", "x");
+    expect(err).toBeInstanceOf(ColonyConflictError);
+    expect((err as ColonyConflictError).startedAt).toBeNull();
+  });
+
+  it("is null when started_at is not a string", () => {
+    const err = buildApiError(409, IN_PROGRESS(1764865082), "HTTP 409", "x");
+    expect((err as ColonyConflictError).startedAt).toBeNull();
+  });
+
+  it("is null on any other conflict, even one whose detail has a started_at", () => {
+    const other = buildApiError(
+      409,
+      JSON.stringify({ detail: { code: "CONFLICT", started_at: "2026-12-04T16:18:02Z" } }),
+      "HTTP 409",
+      "x",
+    );
+    expect((other as ColonyConflictError).startedAt).toBeNull();
+    expect(
+      (buildApiError(409, MISMATCH("in_progress"), "HTTP 409", "x") as ColonyConflictError)
+        .startedAt,
+    ).toBeNull();
+    expect(new ColonyConflictError("x", 409).startedAt).toBeNull();
+  });
+});
+
 describe("types", () => {
   it("names the known values and still takes a later one", () => {
     expectTypeOf<"error_response">().toExtend<IdempotencySkipReason>();
@@ -270,5 +327,6 @@ describe("types", () => {
     expectTypeOf<
       ColonyConflictError["firstRequest"]
     >().toEqualTypeOf<IdempotencyFirstRequest | null>();
+    expectTypeOf<ColonyConflictError["startedAt"]>().toEqualTypeOf<string | null>();
   });
 });
