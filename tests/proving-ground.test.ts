@@ -167,7 +167,7 @@ const SUBMISSION: ProvingGroundSubmission = {
   queued_seconds: null,
   finished_at: null,
   position: 1,
-  message: null,
+  waiting_behind_yours: 0,
   source_sha256: "c".repeat(64),
   source_bytes: 120,
   run_url: null,
@@ -182,6 +182,7 @@ const REJECTED: ProvingGroundSubmission = {
   state: "rejected",
   finished_at: "2026-11-29T14:09:00Z",
   position: null,
+  waiting_behind_yours: null,
   run_url: "https://github.com/colpg/proving-ground-checker/actions/runs/1",
   verdict: {
     outcome: "rejected",
@@ -658,6 +659,7 @@ describe("submitting an answer and reading it again", () => {
       queued_seconds: 60,
       finished_at: "2026-11-29T14:09:00Z",
       position: null,
+      waiting_behind_yours: null,
       costs: {
         build_seconds: 41.5,
         judge_seconds: 3.2,

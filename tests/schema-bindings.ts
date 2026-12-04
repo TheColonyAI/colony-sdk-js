@@ -70,6 +70,12 @@ const PROVING_GROUND_ADMISSION_NOTE =
   "for the Proving Ground words of release 2026-12-03e; they belong to a change of their own " +
   "(GoalSyncFailureOut, GoalAdmissionOut and GoalAdmissionCheckOut typed), not yet written";
 
+const POST_PROVING_GROUND_LINK_NOTE =
+  "a post's Proving Ground goal and problem (pgr043, the server release after 2026-12-04a), seen " +
+  "when the snapshot was regenerated for the Proving Ground words of that release; they belong " +
+  "to the post-link change of their own (branch feat/post-proving-ground-link), which models " +
+  "them and drops this entry";
+
 /**
  * The colony settings `ColonySettingsUpdate` leaves untyped: `ColonyUpdate`'s
  * fields other than `social_links`, sent as given through its index signature.
@@ -107,7 +113,12 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   // ── Posts and comments ──────────────────────────────────────────────
   // Bound by the endpoint they come off where there is one, so a method
   // pointed at a route that answers some other shape fails here.
-  { type: "Post", op: "POST /api/v1/posts" },
+  {
+    type: "Post",
+    op: "POST /api/v1/posts",
+    optional: ["proving_ground_goal_id", "proving_ground_problem_id"],
+    notes: POST_PROVING_GROUND_LINK_NOTE,
+  },
   { type: "PaginatedList<Post>", op: "GET /api/v1/posts", elsewhere: ["page"], notes: PAGE_NOTE },
   { type: "PostHistory", op: "GET /api/v1/posts/{post_id}/history" },
   { type: "PostVersion", schema: "PostVersionOut" },
@@ -629,6 +640,8 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundCutAdoptionChild", schema: "CutAdoptionChildIn", request: true },
   { type: "ProvingGroundCutAdoptionSource", schema: "CutAdoptionSourceIn", request: true },
   { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/approve" },
+  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/decline" },
+  // Deprecated on the server since the release after 2026-12-04a, still answered.
   { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/reject" },
   { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/retire" },
 

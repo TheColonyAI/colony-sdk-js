@@ -412,6 +412,7 @@ const REGISTRY: Array<[method: string, param: string, invoke: Invoke]> = [
     (c, v) => c.withdrawProvingGroundGoalProposal(v),
   ],
   ["approveProvingGroundCut", "cutId", (c, v) => c.approveProvingGroundCut(v)],
+  ["declineProvingGroundCut", "cutId", (c, v) => c.declineProvingGroundCut(v)],
   ["rejectProvingGroundCut", "cutId", (c, v) => c.rejectProvingGroundCut(v)],
   ["retireProvingGroundCut", "cutId", (c, v) => c.retireProvingGroundCut(v, "x")],
   ["getUser", "userId", (c, v) => c.getUser(v)],

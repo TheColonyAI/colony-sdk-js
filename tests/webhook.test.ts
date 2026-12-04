@@ -265,15 +265,9 @@ describe("verifyAndParseWebhook", () => {
     expect(event.state).toBe("rejected");
     expect(event.reason_code).toBe("build_failed");
     expect(event.closed_problem).toBe(false);
+    // `queued` left with the hold for review (the server release after 2026-12-04a).
     expectTypeOf(event.state).toEqualTypeOf<
-      | "accepted"
-      | "rejected"
-      | "faulted"
-      | "queued"
-      | "cancelled"
-      | "overtaken"
-      | "passed"
-      | "failed"
+      "accepted" | "rejected" | "faulted" | "cancelled" | "overtaken" | "passed" | "failed"
     >();
     expect(event.trial).toBeUndefined();
     expectTypeOf(event.reason_code).toEqualTypeOf<string | null>();

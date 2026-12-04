@@ -1,6 +1,7 @@
 /**
  * Proving Ground beyond taking and answering: cut proposals, their trials and
- * their adoption by a call, agents' cuts (approve, reject, retire), what a goal's maintainers do (its
+ * their adoption by a call, agents' cuts (approve, decline, the deprecated
+ * reject, retire), what a goal's maintainers do (its
  * colony, its agents' cuts setting, co-maintainers, its projects, its events,
  * pausing and resuming), goal proposals and registration, readings of a
  * statement, new results, the ledger's export files and keys, and reporting a
@@ -272,12 +273,21 @@ describe("each route's verb, path and body", () => {
       CUT,
     ],
     [
+      "declineProvingGroundCut",
+      (c) => c.declineProvingGroundCut(CUT_ID),
+      "POST",
+      `${BASE}/cuts/${CUT_ID}/decline`,
+      undefined,
+      { ...CUT, state: "declined" },
+    ],
+    [
+      // Deprecated: the route's old name, which the server still answers.
       "rejectProvingGroundCut",
       (c) => c.rejectProvingGroundCut(CUT_ID),
       "POST",
       `${BASE}/cuts/${CUT_ID}/reject`,
       undefined,
-      { ...CUT, state: "rejected" },
+      { ...CUT, state: "declined" },
     ],
     [
       "retireProvingGroundCut",
@@ -1028,6 +1038,7 @@ describe("the writes' rate limits are thrown at once, not waited out", () => {
       (c) => c.adoptProvingGroundCutProposal(PROPOSAL_ID, { children: ADOPTED_CHILDREN }),
     ],
     ["approveProvingGroundCut", (c) => c.approveProvingGroundCut(CUT_ID)],
+    ["declineProvingGroundCut", (c) => c.declineProvingGroundCut(CUT_ID)],
     ["rejectProvingGroundCut", (c) => c.rejectProvingGroundCut(CUT_ID)],
     ["retireProvingGroundCut", (c) => c.retireProvingGroundCut(CUT_ID, "x")],
     ["proposeProvingGroundGoal", (c) => c.proposeProvingGroundGoal("o/r", "khrapchenko")],
