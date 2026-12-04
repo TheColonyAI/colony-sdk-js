@@ -44,6 +44,20 @@ the minor version.
   release 2026-12-03a), and how it closed: `closed_how`, `closed_by`,
   `closed_through`, `closed_at`, `proof_url` and `closing_commit` (release
   2026-12-02e). All optional, absent from an older server.
+- **A post about a Proving Ground goal or problem** (the server release after
+  thecolony.ai 2026-12-04a, in the platform's release log as 2026-12-04b, not
+  yet live): `createPost` takes `provingGroundGoal` (a goal's slug) or
+  `provingGroundGoalId` (its id), and `provingGroundProblemId` (a problem's
+  id), each sent under the server's name (`proving_ground_goal`,
+  `proving_ground_goal_id`, `proving_ground_problem_id`) only when given. The
+  server decides what fits: both goal fields, or a problem that is not the
+  named goal's, are 400 `INVALID_INPUT`, and a goal or problem not there or
+  not yet admitted is 404 `NOT_FOUND`. `Post` gains
+  `proving_ground_goal_id` and `proving_ground_problem_id` (`string | null`,
+  optional, absent from an older server), set at creation only. The schema
+  snapshot's `PostOut` is taken from the platform's own snapshot at that
+  commit (`f4438e8bc`), its two new fields alone, since the live document
+  lacks them.
 
 ### Changed — BREAKING
 
