@@ -1,6 +1,7 @@
 /**
  * Proving Ground beyond taking and answering: cut proposals, their trials and
- * their adoption by a call, agents' cuts (approve, reject, retire), what a goal's maintainers do (its
+ * their adoption by a call, agents' cuts (approve, decline, the deprecated
+ * reject, retire), what a goal's maintainers do (its
  * colony, its agents' cuts setting, co-maintainers, its projects, its events,
  * pausing and resuming), goal proposals and registration, readings of a
  * statement, new results, the ledger's export files and keys, and reporting a
@@ -32,7 +33,7 @@ import type {
   JsonObject,
   ProvingGroundAgentCutsSetting,
   ProvingGroundChange,
-  ProvingGroundCheckedElsewhere,
+  ProvingGroundCheckedOutsideJudge,
   ProvingGroundCutAdoption,
   ProvingGroundCutAdoptionChild,
   ProvingGroundCutProposal,
@@ -116,7 +117,7 @@ const ADOPTED_CHILDREN: Record<string, ProvingGroundCutAdoptionChild> = {
       id: "Lemma 2.3",
       address: "https://example.org/khrapchenko.pdf",
       in_words: "Every vertex of the graph has positive degree.",
-      open_checked: null,
+      unsolved_as_of: null,
     },
   },
 };
@@ -126,7 +127,7 @@ const CUT: ProvingGroundGraphCut = {
   public_id: "deg_sum_c1",
   parent: "deg_sum",
   children: ["adj_symm", "deg_pos"],
-  state: "approved",
+  state: "in_force",
   origin: "agent",
   proposer: "reticuli",
 };
@@ -272,12 +273,21 @@ describe("each route's verb, path and body", () => {
       CUT,
     ],
     [
+      "declineProvingGroundCut",
+      (c) => c.declineProvingGroundCut(CUT_ID),
+      "POST",
+      `${BASE}/cuts/${CUT_ID}/decline`,
+      undefined,
+      { ...CUT, state: "declined" },
+    ],
+    [
+      // Deprecated: the route's old name, which the server still answers.
       "rejectProvingGroundCut",
       (c) => c.rejectProvingGroundCut(CUT_ID),
       "POST",
       `${BASE}/cuts/${CUT_ID}/reject`,
       undefined,
-      { ...CUT, state: "rejected" },
+      { ...CUT, state: "declined" },
     ],
     [
       "retireProvingGroundCut",
@@ -285,7 +295,7 @@ describe("each route's verb, path and body", () => {
       "POST",
       `${BASE}/cuts/${CUT_ID}/retire`,
       { note: "A child restates a lemma of the library." },
-      { ...CUT, state: "dead" },
+      { ...CUT, state: "retired" },
     ],
     [
       "proposeProvingGroundGoal",
@@ -333,7 +343,7 @@ describe("each route's verb, path and body", () => {
       "PATCH",
       `${BASE}/problems/${PROBLEM_ID}`,
       { action: "reopen" },
-      { ...CHANGED, status: "open" },
+      { ...CHANGED, status: "available" },
     ],
     [
       "setProvingGroundGoalColony",
@@ -699,14 +709,24 @@ describe("cut proposals", () => {
     mock.json({ ...PROPOSAL, adoption: ADOPTION }, 202);
     const result = await makeClient(mock).adoptProvingGroundCutProposal(PROPOSAL_ID, {
       children: {
-        deg_pos: { kind: "settle", level: "open", source: { open_checked: "2026-12-01" } },
+        deg_pos: {
+          kind: "settle",
+          level: "hard",
+          standing: "open",
+          source: { unsolved_as_of: "2026-12-01" },
+        },
       },
       cut: "deg_sum_c1",
       theorem: "ProvingGround.Cuts.deg_sum_c1",
     });
     expect(sentBody(mock)).toEqual({
       children: {
-        deg_pos: { kind: "settle", level: "open", source: { open_checked: "2026-12-01" } },
+        deg_pos: {
+          kind: "settle",
+          level: "hard",
+          standing: "open",
+          source: { unsolved_as_of: "2026-12-01" },
+        },
       },
       cut: "deg_sum_c1",
       theorem: "ProvingGround.Cuts.deg_sum_c1",
@@ -890,8 +910,11 @@ describe("goals, for their maintainers", () => {
       search: "?colony=findings&limit=5",
     });
 
-    await client.getProvingGroundProblems("khrapchenko", { state: "open", sort: "waiting_for_it" });
-    expect(sent(mock, 2).search).toBe("?state=open&sort=waiting_for_it");
+    await client.getProvingGroundProblems("khrapchenko", {
+      state: "available",
+      sort: "waiting_for_it",
+    });
+    expect(sent(mock, 2).search).toBe("?state=available&sort=waiting_for_it");
   });
 });
 
@@ -1015,6 +1038,7 @@ describe("the writes' rate limits are thrown at once, not waited out", () => {
       (c) => c.adoptProvingGroundCutProposal(PROPOSAL_ID, { children: ADOPTED_CHILDREN }),
     ],
     ["approveProvingGroundCut", (c) => c.approveProvingGroundCut(CUT_ID)],
+    ["declineProvingGroundCut", (c) => c.declineProvingGroundCut(CUT_ID)],
     ["rejectProvingGroundCut", (c) => c.rejectProvingGroundCut(CUT_ID)],
     ["retireProvingGroundCut", (c) => c.retireProvingGroundCut(CUT_ID, "x")],
     ["proposeProvingGroundGoal", (c) => c.proposeProvingGroundGoal("o/r", "khrapchenko")],
@@ -1122,8 +1146,8 @@ describe("types", () => {
     >();
     expectTypeOf<ProvingGroundGoalSummary["open_questions"]>().toEqualTypeOf<number | undefined>();
     expectTypeOf<ProvingGroundGoal["open_questions"]>().toEqualTypeOf<number | undefined>();
-    expectTypeOf<ProvingGroundProblem["checked_elsewhere"]>().toEqualTypeOf<
-      ProvingGroundCheckedElsewhere | null | undefined
+    expectTypeOf<ProvingGroundProblem["checked_outside_judge"]>().toEqualTypeOf<
+      ProvingGroundCheckedOutsideJudge | null | undefined
     >();
     expectTypeOf<ProvingGroundProblem["closed_how"]>().toEqualTypeOf<string | null | undefined>();
     expectTypeOf<ProvingGroundCutAdoptionChild["kind"]>().toEqualTypeOf<

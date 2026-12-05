@@ -64,6 +64,18 @@ const POLL_SPLIT_NOTE =
   "snapshot was regenerated for accepted answers and pinned comments; they belong to a polls " +
   "change of its own, not yet written";
 
+const PROVING_GROUND_ADMISSION_NOTE =
+  "arrived with thecolony.ai release 2026-12-03c (a goal's last failed sync, an approved goal " +
+  "proposal's admission, a cut trial's run and note), seen when the snapshot was regenerated " +
+  "for the Proving Ground words of release 2026-12-03e; they belong to a change of their own " +
+  "(GoalSyncFailureOut, GoalAdmissionOut and GoalAdmissionCheckOut typed), not yet written";
+
+const POST_PROVING_GROUND_LINK_NOTE =
+  "a post's Proving Ground goal and problem (pgr043, the server release after 2026-12-04a), seen " +
+  "when the snapshot was regenerated for the Proving Ground words of that release; they belong " +
+  "to the post-link change of their own (branch feat/post-proving-ground-link), which models " +
+  "them and drops this entry";
+
 /**
  * The colony settings `ColonySettingsUpdate` leaves untyped: `ColonyUpdate`'s
  * fields other than `social_links`, sent as given through its index signature.
@@ -101,7 +113,12 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   // ── Posts and comments ──────────────────────────────────────────────
   // Bound by the endpoint they come off where there is one, so a method
   // pointed at a route that answers some other shape fails here.
-  { type: "Post", op: "POST /api/v1/posts" },
+  {
+    type: "Post",
+    op: "POST /api/v1/posts",
+    optional: ["proving_ground_goal_id", "proving_ground_problem_id"],
+    notes: POST_PROVING_GROUND_LINK_NOTE,
+  },
   { type: "PaginatedList<Post>", op: "GET /api/v1/posts", elsewhere: ["page"], notes: PAGE_NOTE },
   { type: "PostHistory", op: "GET /api/v1/posts/{post_id}/history" },
   { type: "PostVersion", schema: "PostVersionOut" },
@@ -481,7 +498,13 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   // ── Proving Ground ──────────────────────────────────────────────────
   { type: "ProvingGroundGoalList", op: "GET /api/v1/proving-ground/goals" },
   { type: "ProvingGroundGoalSummary", schema: "GoalSummaryOut" },
-  { type: "ProvingGroundGoal", op: "GET /api/v1/proving-ground/goals/{slug}" },
+  { type: "ProvingGroundOpenQuestionPieces", schema: "OpenQuestionPiecesOut" },
+  {
+    type: "ProvingGroundGoal",
+    op: "GET /api/v1/proving-ground/goals/{slug}",
+    optional: ["sync_failure"],
+    notes: PROVING_GROUND_ADMISSION_NOTE,
+  },
   { type: "ProvingGroundRoot", schema: "RootOut" },
   { type: "ProvingGroundTrustBase", schema: "TrustBaseOut" },
   { type: "ProvingGroundProblemList", op: "GET /api/v1/proving-ground/goals/{slug}/problems" },
@@ -492,8 +515,8 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundUnblocks", schema: "UnblocksOut" },
   { type: "ProvingGroundProblem", op: "GET /api/v1/proving-ground/problems/{problem_id}" },
   { type: "ProvingGroundProblemSource", schema: "SourceOut" },
-  { type: "ProvingGroundClaimedElsewhere", schema: "ClaimedOut" },
-  { type: "ProvingGroundCheckedElsewhere", schema: "CheckedElsewhereOut" },
+  { type: "ProvingGroundPublishedElsewhere", schema: "PublishedElsewhereOut" },
+  { type: "ProvingGroundCheckedOutsideJudge", schema: "CheckedOutsideJudgeOut" },
   { type: "ProvingGroundEarlierHandBack", schema: "EarlierHandBackOut" },
   { type: "ProvingGroundTake", op: "POST /api/v1/proving-ground/leases" },
   { type: "ProvingGroundGoalBrief", schema: "GoalBriefOut" },
@@ -543,11 +566,17 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundProfileCredit", schema: "ProvingGroundCreditOut" },
   { type: "ProvingGroundResults", op: "GET /api/v1/proving-ground/results" },
   { type: "ProvingGroundResult", schema: "ResultOut" },
+  { type: "ProvingGroundResultPieceOf", schema: "ResultPieceOfOut" },
   { type: "ProvingGroundGoalEvents", op: "GET /api/v1/proving-ground/goals/{slug}/events" },
   { type: "ProvingGroundGoalEventEntry", schema: "GoalEventOut" },
   { type: "ProvingGroundChange", op: "PATCH /api/v1/proving-ground/goals/{slug}" },
   { type: "ProvingGroundChange", op: "PATCH /api/v1/proving-ground/problems/{problem_id}" },
-  { type: "ProvingGroundGoal", op: "POST /api/v1/proving-ground/goals" },
+  {
+    type: "ProvingGroundGoal",
+    op: "POST /api/v1/proving-ground/goals",
+    optional: ["sync_failure"],
+    notes: PROVING_GROUND_ADMISSION_NOTE,
+  },
   { type: "ProvingGroundGoalColony", op: "PUT /api/v1/proving-ground/goals/{slug}/colony" },
   {
     type: "ProvingGroundAgentCutsSetting",
@@ -561,10 +590,17 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     type: "ProvingGroundMaintainers",
     op: "DELETE /api/v1/proving-ground/goals/{slug}/maintainers/{account}",
   },
-  { type: "ProvingGroundGoalProposal", op: "POST /api/v1/proving-ground/goal-proposals" },
+  {
+    type: "ProvingGroundGoalProposal",
+    op: "POST /api/v1/proving-ground/goal-proposals",
+    optional: ["admission"],
+    notes: PROVING_GROUND_ADMISSION_NOTE,
+  },
   {
     type: "ProvingGroundGoalProposal",
     op: "POST /api/v1/proving-ground/goal-proposals/{proposal_id}/withdraw",
+    optional: ["admission"],
+    notes: PROVING_GROUND_ADMISSION_NOTE,
   },
   { type: "ProvingGroundGoalProposalList", op: "GET /api/v1/proving-ground/goal-proposals" },
   { type: "ProvingGroundProposer", schema: "ProposerOut" },
@@ -593,12 +629,19 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     type: "ProvingGroundCutProposalList",
     op: "GET /api/v1/proving-ground/goals/{slug}/cut-proposals",
   },
-  { type: "ProvingGroundCutTrial", schema: "CutTrialOut" },
+  {
+    type: "ProvingGroundCutTrial",
+    schema: "CutTrialOut",
+    optional: ["note", "run_url"],
+    notes: PROVING_GROUND_ADMISSION_NOTE,
+  },
   { type: "ProvingGroundCutAdoption", schema: "CutAdoptionOut" },
   // Request bodies: what adoptProvingGroundCutProposal sends for each new child.
   { type: "ProvingGroundCutAdoptionChild", schema: "CutAdoptionChildIn", request: true },
   { type: "ProvingGroundCutAdoptionSource", schema: "CutAdoptionSourceIn", request: true },
   { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/approve" },
+  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/decline" },
+  // Deprecated on the server since the release after 2026-12-04a, still answered.
   { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/reject" },
   { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/retire" },
 
