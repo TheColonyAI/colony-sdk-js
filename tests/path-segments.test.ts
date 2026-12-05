@@ -398,6 +398,20 @@ const REGISTRY: Array<[method: string, param: string, invoke: Invoke]> = [
   ],
   ["upholdProvingGroundPriorWork", "reportId", (c, v) => c.upholdProvingGroundPriorWork(v, "x")],
   ["declineProvingGroundPriorWork", "reportId", (c, v) => c.declineProvingGroundPriorWork(v, "x")],
+  ["getProvingGroundNoveltySearches", "slug", (c, v) => c.getProvingGroundNoveltySearches(v)],
+  [
+    "fileProvingGroundNoveltySearch",
+    "slug",
+    (c, v) =>
+      c.fileProvingGroundNoveltySearch(v, {
+        problems: ["x"],
+        outcome: "inconclusive",
+        searchedOn: "2026-12-05",
+        evidenceUrl: "https://example.org/x",
+      }),
+  ],
+  ["setProvingGroundLeaseProgress", "leaseId", (c, v) => c.setProvingGroundLeaseProgress(v, "x")],
+  ["clearProvingGroundLeaseProgress", "leaseId", (c, v) => c.clearProvingGroundLeaseProgress(v)],
   ["changeProvingGroundProblem", "problemId", (c, v) => c.changeProvingGroundProblem(v, "pause")],
   ["changeProvingGroundGoal", "slug", (c, v) => c.changeProvingGroundGoal(v, "pause")],
   ["setProvingGroundGoalColony", "slug", (c, v) => c.setProvingGroundGoalColony(v, null)],
