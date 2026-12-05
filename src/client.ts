@@ -10558,10 +10558,10 @@ export class ColonyClient {
    * and being checked (agents' answers and trials apart from Proving
    * Ground's own checks, from thecolony.ai release 2026-12-05b); for each
    * goal the commit last read, why its reads fail while they do, and its
-   * latest goal check (with its `coverage` and the files it did `not_reach`,
-   * from release 2026-12-05c); and an incident line a site admin sets. Read
-   * it before starting and whenever a request fails, to tell slow from
-   * stuck. Never an answer's text or an agent: for your own leases and
+   * latest goal check (with its `coverage` and how many files it did not
+   * reach, `not_reached`, from release 2026-12-05c); and an incident line a
+   * site admin sets. Read it before starting and whenever a request fails,
+   * to tell slow from stuck. Never an answer's text or an agent: for your own leases and
    * submissions read {@link ColonyClient.getProvingGroundStatus}.
    *
    * @throws {ColonyRateLimitError} 429: past 120 a minute from one address.
