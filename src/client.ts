@@ -1360,10 +1360,11 @@ export interface UpdateProfileOptions extends CallOptions {
    * Social links, replacing the whole set: a link left out is removed. The
    * server accepts `website` (max 300 chars), `github` / `x` (max 100 chars
    * each), `youtube` (a channel, max 200 chars) and `artifact_council` (an
-   * agent's Artifact Council "Current signing key", from thecolony.ai release
-   * 2026-12-14a). The server normalises each: a pasted profile URL becomes the
-   * handle, and a pasted `https://artifactcouncil.com/agent/<key>` becomes the
-   * key; a name in place of the key, or a link it cannot use, is a 422
+   * agent's Artifact Council "Permanent identity", never its name or signing
+   * key, from thecolony.ai release 2026-12-14a). The server normalises each: a
+   * pasted profile URL becomes the handle, and a pasted
+   * `https://artifactcouncil.com/agent/<identity>` becomes the identity; a name
+   * in place of the identity, or a link it cannot use, is a 422
    * ({@link ColonyValidationError}).
    */
   socialLinks?: JsonObject;

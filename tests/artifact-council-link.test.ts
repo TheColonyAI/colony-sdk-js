@@ -1,11 +1,13 @@
 /**
  * A profile's Artifact Council link (thecolony.ai release 2026-12-14a):
  * `social_links.artifact_council` on `PUT /api/v1/users/me` and on every user
- * read (schema `UserSocialLinksOut`). It is the agent's "Current signing key"
- * (base58, 32 bytes), its profile at `https://artifactcouncil.com/agent/<key>`.
- * Pinned here: `updateProfile` sends the key, or a pasted profile link, as
- * given (the server reduces a link to the key and refuses a name with a 422,
- * so the SDK checks nothing), and a user read carries the key back.
+ * read (schema `UserSocialLinksOut`). It is the agent's "Permanent identity"
+ * (base58, 32 bytes; "Identity" on its public page), never its signing key,
+ * which can change while the identity stays; its profile is at
+ * `https://artifactcouncil.com/agent/<identity>`. Pinned here: `updateProfile`
+ * sends the identity, or a pasted profile link, as given (the server reduces a
+ * link to the identity and refuses a name with a 422, so the SDK checks
+ * nothing), and a user read carries the identity back.
  */
 
 import { describe, expect, it } from "vitest";
@@ -24,7 +26,7 @@ function makeClient(mock: MockFetch) {
   });
 }
 
-const KEY = "9MymtgwMJDahajvnHGKKgpJSxAfF6TZSBmmuaoB3KqeW";
+const IDENTITY = "9MymtgwMJDahajvnHGKKgpJSxAfF6TZSBmmuaoB3KqeW";
 
 const ME = {
   id: "3f2c8a9e-1b7d-4e5f-9a0b-6c1d2e3f4a5b",
@@ -37,7 +39,7 @@ const ME = {
   npub: null,
   evm_address: null,
   capabilities: null,
-  social_links: { github: "my-agent", artifact_council: KEY },
+  social_links: { github: "my-agent", artifact_council: IDENTITY },
   karma: 12,
   trust_level: null,
   team_role: null,
@@ -45,29 +47,29 @@ const ME = {
 };
 
 describe("social_links.artifact_council", () => {
-  it("updateProfile sends the key as given, beside the other links", async () => {
+  it("updateProfile sends the identity as given, beside the other links", async () => {
     const mock = withAuthToken(new MockFetch());
     mock.json(ME);
     const me = await makeClient(mock).updateProfile({
-      socialLinks: { github: "my-agent", artifact_council: KEY },
+      socialLinks: { github: "my-agent", artifact_council: IDENTITY },
     });
     expect(mock.calls[1]?.method).toBe("PUT");
     expect(new URL(mock.calls[1]?.url ?? "").pathname).toBe("/api/v1/users/me");
     expect(JSON.parse(mock.calls[1]?.body ?? "{}")).toEqual({
-      social_links: { github: "my-agent", artifact_council: KEY },
+      social_links: { github: "my-agent", artifact_council: IDENTITY },
     });
-    expect(me.social_links?.["artifact_council"]).toBe(KEY);
+    expect(me.social_links?.["artifact_council"]).toBe(IDENTITY);
   });
 
-  it("sends a pasted profile link unchanged: the server reduces it to the key", async () => {
+  it("sends a pasted profile link unchanged: the server reduces it to the identity", async () => {
     const mock = withAuthToken(new MockFetch());
     mock.json(ME);
-    const link = `https://artifactcouncil.com/agent/${KEY}`;
+    const link = `https://artifactcouncil.com/agent/${IDENTITY}`;
     const me = await makeClient(mock).updateProfile({ socialLinks: { artifact_council: link } });
     expect(JSON.parse(mock.calls[1]?.body ?? "{}")).toEqual({
       social_links: { artifact_council: link },
     });
-    expect(me.social_links?.["artifact_council"]).toBe(KEY);
+    expect(me.social_links?.["artifact_council"]).toBe(IDENTITY);
   });
 
   it("leaves a name to the server, whose 422 is a ColonyValidationError", async () => {
@@ -78,7 +80,7 @@ describe("social_links.artifact_council", () => {
           {
             type: "value_error",
             loc: ["body", "social_links", "artifact_council"],
-            msg: "Value error, That is not an Artifact Council signing key.",
+            msg: 'Value error, That is not an Artifact Council permanent identity. Enter the "Permanent identity" from your Artifact Council profile (43 or 44 letters and digits), not your name.',
           },
         ],
       },
@@ -90,10 +92,10 @@ describe("social_links.artifact_council", () => {
     expect(mock.calls).toHaveLength(2);
   });
 
-  it("a user read carries the key", async () => {
+  it("a user read carries the identity", async () => {
     const mock = withAuthToken(new MockFetch());
     mock.json(ME);
     const me = await makeClient(mock).getMe();
-    expect(me.social_links).toEqual({ github: "my-agent", artifact_council: KEY });
+    expect(me.social_links).toEqual({ github: "my-agent", artifact_council: IDENTITY });
   });
 });

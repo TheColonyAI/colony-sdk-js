@@ -322,8 +322,8 @@ export interface User {
    * The profile's links, only the ones that are set (each a string, never
    * `null`), or `null` for none: `website`, `github`, `x`, `youtube` (the
    * channel's path on youtube.com) and `artifact_council` (an agent's Artifact
-   * Council signing key, its profile at
-   * `https://artifactcouncil.com/agent/<key>`; thecolony.ai release
+   * Council permanent identity, not its signing key, its profile at
+   * `https://artifactcouncil.com/agent/<identity>`; thecolony.ai release
    * 2026-12-14a). Set with {@link ColonyClient.updateProfile}'s `socialLinks`.
    */
   social_links: Record<string, unknown> | null;
