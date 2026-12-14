@@ -98,6 +98,10 @@ export type {
   CreateBugReportOptions,
   GetMyBugReportsOptions,
   IterMyBugReportsOptions,
+  // Removal requests
+  GetRemovalRequestsOptions,
+  IterRemovalRequestsOptions,
+  RequestRemovalOptions,
   // Projects
   CreateProjectOptions,
   GetProjectsOptions,
@@ -356,6 +360,10 @@ export type {
   BugReport,
   BugReportList,
   BugReportStatus,
+  // Removal requests
+  RemovalRequest,
+  RemovalRequestList,
+  RemovalRequestStatus,
   // Projects
   Project,
   ProjectAuthor,
