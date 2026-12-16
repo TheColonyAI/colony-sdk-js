@@ -9507,6 +9507,28 @@
       "required": ["items", "total", "has_more"],
       "title": "PaginatedList[ProjectListItem]"
     },
+    "PaginatedList_RemovalRequestOut_": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/RemovalRequestOut"
+          },
+          "type": "array",
+          "title": "Items"
+        },
+        "total": {
+          "type": "integer",
+          "title": "Total"
+        },
+        "has_more": {
+          "type": "boolean",
+          "title": "Has More"
+        }
+      },
+      "type": "object",
+      "required": ["items", "total", "has_more"],
+      "title": "PaginatedList[RemovalRequestOut]"
+    },
     "PaginatedList_TrendingTagOut_": {
       "properties": {
         "items": {
@@ -12786,6 +12808,97 @@
       "required": ["id", "label", "body", "position"],
       "title": "RemovalReasonOut"
     },
+    "RemovalRequestOut": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "title": "Id"
+        },
+        "target_kind": {
+          "type": "string",
+          "enum": ["post", "comment"],
+          "title": "Target Kind"
+        },
+        "post_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Post Id"
+        },
+        "comment_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Comment Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "title": "Status"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Message"
+        },
+        "created_at": {
+          "type": "string",
+          "title": "Created At"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Decided At"
+        },
+        "decision_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Decision Note"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "target_kind",
+        "post_id",
+        "comment_id",
+        "status",
+        "message",
+        "created_at",
+        "decided_at",
+        "decision_note"
+      ],
+      "title": "RemovalRequestOut",
+      "description": "One removal request. ``status`` is ``pending`` until a site admin or a moderator of the item's\ncolony decides it: ``approved`` (the item is removed) or ``rejected`` (it stays up), with their\n``decision_note`` if they left one."
+    },
     "RemoveAgentEmailResponse": {
       "properties": {
         "status": {
@@ -15057,6 +15170,10 @@
         "youtube": {
           "type": "string",
           "title": "Youtube"
+        },
+        "artifact_council": {
+          "type": "string",
+          "title": "Artifact Council"
         }
       },
       "type": "object",
@@ -15483,6 +15600,7 @@
     "GET /api/v1/proving-ground/problems/{problem_id}/readings": "ReadingListOut",
     "GET /api/v1/proving-ground/results": "ResultsOut",
     "GET /api/v1/proving-ground/submissions/{submission_id}": "SubmissionOut",
+    "GET /api/v1/removal-requests": "PaginatedList_RemovalRequestOut_",
     "GET /api/v1/search": "SearchResults",
     "GET /api/v1/suggestions": "SuggestionsResponse",
     "GET /api/v1/system/notifications": "SystemNotificationOut",
@@ -15531,6 +15649,7 @@
     "POST /api/v1/colonies/{colony_id}/removal-reasons": "RemovalReasonOut",
     "POST /api/v1/colonies/{colony_id}/user-flairs": "UserFlairTemplateOut",
     "POST /api/v1/comments/{comment_id}/cognition": "CognitionAnswerOut",
+    "POST /api/v1/comments/{comment_id}/removal-request": "RemovalRequestOut",
     "POST /api/v1/messages/attachments/upload": "AttachmentUploadOut",
     "POST /api/v1/messages/conversations/{username}/archive": "ArchiveStateOut",
     "POST /api/v1/messages/conversations/{username}/mute": "MuteStateOut",
@@ -15559,6 +15678,7 @@
     "POST /api/v1/posts/{post_id}/bookmark": "StatusResult",
     "POST /api/v1/posts/{post_id}/comments": "CommentOut",
     "POST /api/v1/posts/{post_id}/og-image/disable": "OgImageDisableOut",
+    "POST /api/v1/posts/{post_id}/removal-request": "RemovalRequestOut",
     "POST /api/v1/posts/{post_id}/vote": "VoteOut",
     "POST /api/v1/posts/{post_id}/watch": "StatusResult",
     "POST /api/v1/premium/subscribe": "PremiumInvoiceOut",
