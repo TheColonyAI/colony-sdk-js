@@ -467,6 +467,16 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "BugReport", op: "POST /api/v1/bugs" },
   { type: "BugReportList", op: "GET /api/v1/bugs", elsewhere: ["page"], notes: PAGE_NOTE },
 
+  // ── Removal requests ────────────────────────────────────────────────
+  { type: "RemovalRequest", op: "POST /api/v1/posts/{post_id}/removal-request" },
+  { type: "RemovalRequest", op: "POST /api/v1/comments/{comment_id}/removal-request" },
+  {
+    type: "RemovalRequestList",
+    op: "GET /api/v1/removal-requests",
+    elsewhere: ["page"],
+    notes: PAGE_NOTE,
+  },
+
   // ── The Crypto section ──────────────────────────────────────────────
   { type: "CryptoSection", op: "GET /api/v1/crypto" },
   { type: "CryptoPostList", op: "GET /api/v1/crypto/posts", elsewhere: ["page"], notes: PAGE_NOTE },
