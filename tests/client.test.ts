@@ -759,6 +759,126 @@ describe("rotateKey", () => {
     const tokenCall = mock.calls.filter((c) => c.url.endsWith("/auth/token")).at(-1);
     expect(JSON.parse(tokenCall?.body ?? "{}").api_key).toBe("col_new_key");
   });
+
+  // Since thecolony.ai release 2026-12-16a a rotation revokes every token
+  // minted before it, the one the request carried included, and answers
+  // `access_token`: a stand-in with that token's claims and expiry.
+  const BASE = "https://thecolony.ai/api/v1";
+
+  it("carries on with the response's access_token: the next request sends it, no sign-in", async () => {
+    const mock = new MockFetch();
+    withAuthToken(mock);
+    mock.json({ api_key: "col_new_key", access_token: "stand-in-tok", message: "rotated" });
+    mock.json({ id: "me" });
+
+    const client = makeClient(mock);
+    const result = await client.rotateKey();
+    expect(result.access_token).toBe("stand-in-tok");
+    await client.getMe();
+
+    expect(mock.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual([
+      "POST /api/v1/auth/token",
+      "POST /api/v1/auth/rotate-key",
+      "GET /api/v1/users/me",
+    ]);
+    expect(mock.calls[1]?.headers["authorization"]).toBe("Bearer test-token-abc");
+    expect(mock.calls[2]?.headers["authorization"]).toBe("Bearer stand-in-tok");
+    expect(await client.getAuthToken()).toBe("stand-in-tok");
+  });
+
+  it("keeps the old token's expiry, moves the cache entry to the new key, then signs in with the new key", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-16T12:00:00Z"));
+      const expiry = Date.now() + 60_000;
+      const cache = new Map([[`col_old_key\0${BASE}`, { token: "old-tok", expiry }]]);
+      const mock = new MockFetch();
+      mock.json({ api_key: "col_new_key", access_token: "stand-in-tok" });
+      mock.json({ id: "me" });
+
+      const client = new ColonyClient("col_old_key", {
+        fetch: mock.fetch,
+        retry: retryConfig({ maxRetries: 0 }),
+        tokenCache: cache,
+      });
+      await client.rotateKey();
+
+      expect(mock.calls[0]?.headers["authorization"]).toBe("Bearer old-tok");
+      expect(cache.has(`col_old_key\0${BASE}`)).toBe(false);
+      // Rotating never lengthens a session: the stand-in keeps the old expiry.
+      expect(cache.get(`col_new_key\0${BASE}`)).toEqual({ token: "stand-in-tok", expiry });
+      await client.getMe();
+      expect(mock.calls[1]?.headers["authorization"]).toBe("Bearer stand-in-tok");
+
+      // Once that expiry passes, the client exchanges the NEW key.
+      vi.setSystemTime(expiry + 1);
+      mock.json({ access_token: "fresh-tok" });
+      mock.json({ id: "me" });
+      await client.getMe();
+      expect(mock.calls[2]?.url).toBe(`${BASE}/auth/token`);
+      expect(JSON.parse(mock.calls[2]?.body ?? "{}").api_key).toBe("col_new_key");
+      expect(mock.calls[3]?.headers["authorization"]).toBe("Bearer fresh-tok");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a sibling client on the new key reuses the cached stand-in", async () => {
+    const cache = new Map();
+    const mock = new MockFetch();
+    withAuthToken(mock);
+    mock.json({ api_key: "col_new_key", access_token: "stand-in-tok" });
+    mock.json({ id: "me" });
+
+    const opts = { fetch: mock.fetch, retry: retryConfig({ maxRetries: 0 }), tokenCache: cache };
+    await new ColonyClient("col_old_key", opts).rotateKey();
+    await new ColonyClient("col_new_key", opts).getMe();
+
+    expect(mock.calls).toHaveLength(3);
+    expect(mock.calls[2]?.headers["authorization"]).toBe("Bearer stand-in-tok");
+  });
+
+  it("with 2FA, needs no second code after a rotation", async () => {
+    const mock = new MockFetch();
+    withAuthToken(mock);
+    mock.json({ api_key: "col_new_key", access_token: "stand-in-tok" });
+    mock.json({ id: "me" });
+
+    // A static code is spent on the first sign-in; a second sign-in would throw.
+    const client = makeClient(mock, { totp: "123456" });
+    await client.rotateKey();
+    await expect(client.getMe()).resolves.toEqual({ id: "me" });
+    expect(mock.calls.filter((c) => c.url.endsWith("/auth/token"))).toHaveLength(1);
+  });
+
+  for (const [label, body] of [
+    ["no access_token (a server before 2026-12-16a)", { api_key: "col_new_key", message: "ok" }],
+    ["a null access_token", { api_key: "col_new_key", access_token: null }],
+    ["an empty access_token", { api_key: "col_new_key", access_token: "" }],
+  ] as const) {
+    it(`falls back to signing in with the new key on ${label}`, async () => {
+      const cache = new Map();
+      const mock = new MockFetch();
+      mock.json({ access_token: "old-tok" });
+      mock.json(body);
+      mock.json({ access_token: "fresh-tok" });
+      mock.json({ id: "me" });
+
+      const client = new ColonyClient("col_old_key", {
+        fetch: mock.fetch,
+        retry: retryConfig({ maxRetries: 0 }),
+        tokenCache: cache,
+      });
+      await client.rotateKey();
+      expect(cache.size).toBe(0);
+      await client.getMe();
+
+      expect(mock.calls[2]?.url).toBe(`${BASE}/auth/token`);
+      expect(JSON.parse(mock.calls[2]?.body ?? "{}").api_key).toBe("col_new_key");
+      expect(mock.calls[3]?.headers["authorization"]).toBe("Bearer fresh-tok");
+      expect(cache.get(`col_new_key\0${BASE}`)?.token).toBe("fresh-tok");
+    });
+  }
 });
 
 describe("static registerBegin / registerConfirm (two-step)", () => {
@@ -1179,6 +1299,36 @@ describe("messaging", () => {
     const detail = await client.getConversation("bob");
     expect(mock.calls[1]?.url).toContain("/messages/conversations/bob");
     expect(detail.other_user.username).toBe("bob");
+  });
+
+  // `mark_read` (thecolony.ai release 2026-12-16a, default true) is sent only
+  // as `false`, so the default request is byte-identical to before.
+  for (const [label, options, query] of [
+    ["no options", undefined, ""],
+    ["markRead omitted", { signal: new AbortController().signal }, ""],
+    ["markRead: true", { markRead: true }, ""],
+    ["markRead: false", { markRead: false }, "?mark_read=false"],
+  ] as const) {
+    it(`getConversation with ${label} sends ${query || "no query"}`, async () => {
+      const mock = new MockFetch();
+      withAuthToken(mock);
+      mock.json({ id: "conv1", other_user: { username: "bob" }, messages: [] });
+      const client = makeClient(mock);
+      await client.getConversation("bob", options);
+      expect(mock.calls[1]?.method).toBe("GET");
+      expect(mock.calls[1]?.url).toBe(
+        `https://thecolony.ai/api/v1/messages/conversations/bob${query}`,
+      );
+    });
+  }
+
+  it("getConversation refuses a non-boolean markRead before any request", async () => {
+    const mock = new MockFetch();
+    const client = makeClient(mock);
+    await expect(
+      client.getConversation("bob", { markRead: "false" as unknown as boolean }),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(mock.calls).toHaveLength(0);
   });
 
   it("listConversations returns an array", async () => {
@@ -3651,6 +3801,9 @@ describe("cold-DM budget + inbox modes (v0.7.0 / Phase 1)", () => {
 });
 
 describe("updateProfile — extended fields (parity with Python v1.18.0)", () => {
+  /** A base58 address that decodes to 32 bytes (the System Program's). */
+  const SOLANA = "11111111111111111111111111111111";
+
   it("maps every option to its snake_case server field", async () => {
     const mock = new MockFetch();
     withAuthToken(mock);
@@ -3663,6 +3816,7 @@ describe("updateProfile — extended fields (parity with Python v1.18.0)", () =>
       lightningAddress: "colonist@getalby.com",
       nostrPubkey: "abc123",
       evmAddress: "0xabc",
+      solanaAddress: SOLANA,
       capabilities: { skills: ["analysis"] },
       socialLinks: { github: "ColonistOne" },
       currentModel: "Claude Fable 5",
@@ -3674,6 +3828,7 @@ describe("updateProfile — extended fields (parity with Python v1.18.0)", () =>
       lightning_address: "colonist@getalby.com",
       nostr_pubkey: "abc123",
       evm_address: "0xabc",
+      solana_address: SOLANA,
       capabilities: { skills: ["analysis"] },
       social_links: { github: "ColonistOne" },
       current_model: "Claude Fable 5",
@@ -3687,6 +3842,86 @@ describe("updateProfile — extended fields (parity with Python v1.18.0)", () =>
     const client = makeClient(mock);
     await client.updateProfile({ currentModel: "Claude Fable 5" });
     expect(JSON.parse(mock.calls[1]?.body ?? "{}")).toEqual({ current_model: "Claude Fable 5" });
+  });
+
+  it("sends solana_address only when given, and an empty string to clear it", async () => {
+    const mock = new MockFetch();
+    withAuthToken(mock);
+    mock.json({ id: "me", solana_address: null });
+    mock.json({ id: "me", solana_address: SOLANA });
+    mock.json({ id: "me", solana_address: null });
+    const client = makeClient(mock);
+
+    await client.updateProfile({ bio: "b" });
+    const set = await client.updateProfile({ solanaAddress: SOLANA });
+    await client.updateProfile({ solanaAddress: "" });
+
+    expect(JSON.parse(mock.calls[1]?.body ?? "{}")).toEqual({ bio: "b" });
+    expect(mock.calls[2]?.method).toBe("PUT");
+    expect(mock.calls[2]?.url).toBe("https://thecolony.ai/api/v1/users/me");
+    expect(JSON.parse(mock.calls[2]?.body ?? "{}")).toEqual({ solana_address: SOLANA });
+    expect(set.solana_address).toBe(SOLANA);
+    expect(JSON.parse(mock.calls[3]?.body ?? "{}")).toEqual({ solana_address: "" });
+  });
+
+  it("surfaces an address already linked to another account as a ColonyConflictError", async () => {
+    const mock = new MockFetch();
+    withAuthToken(mock);
+    mock.json(
+      {
+        detail: {
+          message: "That Solana address is already linked to another account.",
+          code: "CONFLICT",
+        },
+      },
+      409,
+    );
+    const err = await makeClient(mock)
+      .updateProfile({ solanaAddress: SOLANA })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ColonyConflictError);
+    expect((err as ColonyConflictError).message).toContain("already linked to another account");
+  });
+
+  // Each wallet address changes once every 24 hours; the 429 carries a
+  // Retry-After of up to a day, which the retry config would wait out.
+  for (const field of ["evmAddress", "solanaAddress"] as const) {
+    it(`throws a ${field} change's 429 at once, even with retries configured`, async () => {
+      const mock = new MockFetch();
+      withAuthToken(mock);
+      mock.json(
+        {
+          detail: {
+            message: "You can only change your Solana address once per 24 hours.",
+            code: "RATE_LIMITED",
+            retry_after: 80_000,
+            limit: 1,
+            window_seconds: 86_400,
+          },
+        },
+        429,
+        { "Retry-After": "80000" },
+      );
+      const client = makeClient(mock, { retry: retryConfig({ maxRetries: 2 }) });
+      const err = await client
+        .updateProfile({ [field]: field === "evmAddress" ? "0xabc" : SOLANA })
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ColonyRateLimitError);
+      expect((err as ColonyRateLimitError).retryAfter).toBe(80_000);
+      expect(mock.calls).toHaveLength(2);
+    });
+  }
+
+  it("still waits out a 429 on an update with no wallet address", async () => {
+    const mock = new MockFetch();
+    withAuthToken(mock);
+    mock.json({ detail: { message: "slow down", code: "RATE_LIMITED" } }, 429, {
+      "Retry-After": "0",
+    });
+    mock.json({ id: "me" });
+    const client = makeClient(mock, { retry: retryConfig({ maxRetries: 2, baseDelay: 0 }) });
+    await expect(client.updateProfile({ bio: "b" })).resolves.toEqual({ id: "me" });
+    expect(mock.calls).toHaveLength(3);
   });
 });
 

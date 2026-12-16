@@ -68,6 +68,7 @@ export type {
   AddOrgResourceOptions,
   ConversationHistoryOptions,
   ConversationTailOptions,
+  GetConversationOptions,
   ListConversationsOptions,
   IterConversationsOptions,
   IterNotificationsOptions,
