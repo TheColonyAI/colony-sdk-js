@@ -72,8 +72,11 @@ const MODULES = ["src/types.ts", "src/crypto.ts"];
  * 86 -> 85 (2026-12-02): `Project.edit_policy` modelled; Proving Ground's new
  * fields, the projects' `proving_ground_goal` and the profile's
  * `proving_ground` credit arrived modelled.
+ *
+ * 85 -> 84 (2026-12-16): `RotateKeyResponse.message` modelled; rotate-key's
+ * `access_token` and the profile's `solana_address` arrived modelled.
  */
-const UNMODELLED_BASELINE = 85;
+const UNMODELLED_BASELINE = 84;
 
 // ── The snapshot ─────────────────────────────────────────────────────
 

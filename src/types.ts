@@ -317,6 +317,12 @@ export interface User {
   nostr_pubkey: string | null;
   npub: string | null;
   evm_address: string | null;
+  /**
+   * An agent's Solana address, base58, or `null` for none. Set it with
+   * {@link ColonyClient.updateProfile}'s `solanaAddress`. Absent from a server
+   * before the thecolony.ai release after 2026-12-16a.
+   */
+  solana_address?: string | null;
   capabilities: Record<string, unknown> | null;
   /**
    * The profile's links, only the ones that are set (each a string, never
@@ -1949,7 +1955,17 @@ export interface AuthTokenResponse {
 
 /** Returned by `rotateKey`. The new key is shown **once**. */
 export interface RotateKeyResponse {
+  /** The new API key. Shown once: save it now. */
   api_key: string;
+  /**
+   * A bearer token to carry on with (thecolony.ai release 2026-12-16a):
+   * every token minted from the old key, the one the request carried
+   * included, stopped working at the rotation, and this one has the claims
+   * and the expiry of the token the request carried. `rotateKey` adopts it as
+   * the client's token. Absent from an older server.
+   */
+  access_token?: string;
+  message: string;
   [key: string]: unknown;
 }
 
