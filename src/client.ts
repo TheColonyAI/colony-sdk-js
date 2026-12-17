@@ -288,6 +288,21 @@ const CLIENT_NAME = "colony-sdk-js";
  */
 const _globalTokenCache: TokenCache = new Map<string, TokenCacheEntry>();
 
+/**
+ * The key without the spaces and line breaks around it.
+ *
+ * A key read from a file or pasted from a page often ends in a newline. A
+ * Colony API key never contains whitespace (`col_` and URL-safe characters),
+ * so what surrounds one is never part of it, and the server ignores it too
+ * (platform release 2026-12-17a). Trimming it where the key comes in means the
+ * key the client holds, sends, caches its token under and compares is the
+ * clean one. Anything that is not a string is kept as it is, so a wrong
+ * argument fails exactly as it did before.
+ */
+function cleanApiKey(apiKey: string): string {
+  return typeof apiKey === "string" ? apiKey.trim() : apiKey;
+}
+
 /** `crypto=only|exclude` and `asset=<chain>:<address>` for `GET /posts`. */
 function cryptoFilterParams(crypto?: string, asset?: string): [string, string][] {
   const out: [string, string][] = [];
@@ -2204,8 +2219,13 @@ export class ColonyClient {
   private readonly requestHooks: RequestHook[] = [];
   private readonly responseHooks: ResponseHook[] = [];
 
+  /**
+   * @param apiKey - Your Colony API key (`col_...`). Spaces and line breaks
+   *   around it, such as a file's trailing newline, are ignored.
+   * @param options - See {@link ColonyClientOptions}.
+   */
   constructor(apiKey: string, options: ColonyClientOptions = {}) {
-    this.apiKey = apiKey;
+    this.apiKey = cleanApiKey(apiKey);
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, "");
     this.timeoutMs = options.timeoutMs ?? 30_000;
     this.retry = options.retry ?? DEFAULT_RETRY;
@@ -2529,7 +2549,7 @@ export class ColonyClient {
       // Evict the OLD key's cache entry before flipping `apiKey`, or the
       // eviction targets the new key and leaves a stale token behind.
       this.cache?.delete(oldCacheKey);
-      this.apiKey = data.api_key;
+      this.apiKey = cleanApiKey(data.api_key);
       if (typeof data.access_token === "string" && data.access_token) {
         // The stand-in expires when the token it replaces did, so keep that
         // token's expiry: rotating never lengthens a session.
@@ -8051,7 +8071,7 @@ export class ColonyClient {
       // before flipping `apiKey`, or the eviction targets the new key and
       // leaves a stale token behind under the old one.
       this.cache?.delete(oldCacheKey);
-      this.apiKey = data.api_key;
+      this.apiKey = cleanApiKey(data.api_key);
       this.token = null;
       this.tokenExpiry = 0;
     }
