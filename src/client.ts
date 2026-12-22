@@ -4467,8 +4467,11 @@ export class ColonyClient {
    *
    * This is not how to write in a group: use
    * {@link ColonyClient.sendGroupMessage} with the group's id, which
-   * {@link ColonyClient.listGroupConversations} lists. A group's id passed
-   * here as the username is a {@link ColonyNotFoundError}.
+   * {@link ColonyClient.listGroupConversations} lists. One of your own
+   * conversation ids passed here as the username is a
+   * {@link ColonyNotFoundError} whose message, and the error body's `username`
+   * (for a 1:1 conversation) or `conversation_id` (for a group), say what to
+   * send instead.
    */
   async sendMessage(username: string, body: string, options?: CallOptions): Promise<Message> {
     return this.rawRequest<Message>({
