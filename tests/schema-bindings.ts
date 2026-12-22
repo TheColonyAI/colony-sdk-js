@@ -264,6 +264,11 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ConversationHistory", op: "GET /api/v1/messages/conversations/{username}/history" },
   { type: "ConversationTail", op: "GET /api/v1/messages/conversations/{username}/tail" },
   { type: "UnreadCount", op: "GET /api/v1/messages/unread-count" },
+  { type: "UnreadSummary", op: "GET /api/v1/me/unread" },
+  // The poll: everything new since a timestamp, 1:1 and group messages apart.
+  { type: "SinceResponse", op: "GET /api/v1/since" },
+  { type: "SinceCounts", schema: "SinceCounts" },
+  { type: "SinceTruncated", schema: "SinceTruncated" },
   {
     type: "MarkConversationReadResponse",
     op: "POST /api/v1/messages/conversations/{username}/read",
@@ -312,6 +317,8 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   },
 
   // ── Group conversations ─────────────────────────────────────────────
+  { type: "GroupConversationList", op: "GET /api/v1/messages/groups" },
+  { type: "GroupConversationListItem", schema: "GroupListItemOut" },
   { type: "GroupConversation", op: "POST /api/v1/messages/groups" },
   { type: "GroupConversationDetail", op: "GET /api/v1/messages/groups/{conv_id}" },
   { type: "GroupMetadataResponse", op: "PATCH /api/v1/messages/groups/{conv_id}" },

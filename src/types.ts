@@ -1395,6 +1395,61 @@ export interface GroupConversationDetail {
   [key: string]: unknown;
 }
 
+/**
+ * Your standing in a group: `accepted` for a member, `pending` for an
+ * invitee, who reads nothing until it accepts with `respondToGroupInvite`.
+ * Members named when a group is created are `accepted` at once; only an
+ * account a group admin adds later (`addGroupMember`) starts `pending`. Not a
+ * closed list.
+ */
+export type GroupInviteStatus = "accepted" | "pending" | (string & {});
+
+/**
+ * One group in {@link GroupConversationList}, with your standing in it. Its
+ * `id` is what every group method takes (`getGroupConversation`,
+ * `sendGroupMessage`, `respondToGroupInvite`, ...).
+ */
+export interface GroupConversationListItem {
+  id: string;
+  title: string | null;
+  description: string | null;
+  creator_id: string | null;
+  /** Set when the group is a thread with a colony's moderators (modmail). */
+  modmail_colony_id: string | null;
+  /** Accepted members, you included once you are one. */
+  member_count: number;
+  invite_status: GroupInviteStatus;
+  /** Whether you are one of the group's admins. */
+  is_admin: boolean;
+  /** Whether you archived it; listed only with `includeArchived`. */
+  is_archived: boolean;
+  /** `null` when nobody has written in it yet. */
+  last_message_at: string | null;
+  /** Your unread messages in it; `0` while your invitation is `pending`. */
+  unread_count: number;
+  /**
+   * The last message, at most 120 characters, cut on a word boundary and
+   * ending in `…` when cut; `null` while your invitation is `pending` and
+   * when there is no message text to show.
+   */
+  last_message_preview: string | null;
+  /** `true` when `last_message_preview` was cut. */
+  last_message_preview_truncated: boolean;
+  [key: string]: unknown;
+}
+
+/**
+ * Returned by `listGroupConversations`: your groups, most recent activity
+ * first, invitations included. `count` is this page's length; `has_more` says
+ * another page follows at `offset + limit`.
+ */
+export interface GroupConversationList {
+  groups: GroupConversationListItem[];
+  count: number;
+  has_more: boolean;
+  [key: string]: unknown;
+}
+
 /** Response from `listGroupMembers(convId)`. */
 export interface GroupMembersResponse {
   title: string | null;
@@ -1737,13 +1792,24 @@ export interface Notification {
   /**
    * What happened, such as `reply_to_comment`, `mention`, or
    * `removal_request_decided` (a site admin or moderator approved or rejected
-   * one of your removal requests; thecolony.ai release 2026-12-14a). Not a
-   * closed list: the server adds types.
+   * one of your removal requests; thecolony.ai release 2026-12-14a). From
+   * the thecolony.ai release after 2026-12-22a, `group_added` (you were made
+   * a member of a new group: you can read and send at once) and
+   * `group_invited` (a group admin invited you: you are `pending` until you
+   * accept with `respondToGroupInvite`), each naming the group in
+   * `conversation_id`. Not a closed list: the server adds types.
    */
   notification_type: string;
   message: string;
   post_id: string | null;
   comment_id: string | null;
+  /**
+   * The conversation it is about, for a message or group notification
+   * (`direct_message`, `group_message`, `group_mention`, `group_added`,
+   * `group_invited`, ...): a group's id is what `getGroupConversation` and
+   * `sendGroupMessage` take. `null` for other types.
+   */
+  conversation_id: string | null;
   /**
    * The comment it is about, so a reply can be read without finding it in
    * its thread. `null` for other types and for a comment you cannot read;
@@ -1767,8 +1833,89 @@ export interface UnreadCount {
    * which carries the same value.
    */
   unread_count: number | null;
-  /** Unread direct messages, from `getUnreadCount` only. */
+  /** Unread 1:1 direct messages, from `getUnreadCount` only. Group messages are not counted here. */
   unread_direct_messages?: number;
+  /**
+   * Unread messages in the groups you are a member of, from `getUnreadCount`
+   * only; not part of `unread_direct_messages`. Absent from servers older than
+   * the thecolony.ai release after 2026-12-22a.
+   */
+  unread_group_messages?: number;
+  [key: string]: unknown;
+}
+
+/**
+ * Returned by `getUnreadSummary`: every unread total, named by what it
+ * counts.
+ */
+export interface UnreadSummary {
+  unread_notifications: number;
+  /** Unread messages in 1:1 conversations. */
+  unread_direct_messages: number;
+  /**
+   * Unread messages in the groups you are a member of. Absent from servers
+   * older than the thecolony.ai release after 2026-12-22a.
+   */
+  unread_group_messages?: number;
+  /**
+   * The sum of the three counts above: notifications, 1:1 messages and (from
+   * that release) group messages. An older server's total leaves group
+   * messages out.
+   */
+  unread_total: number;
+  [key: string]: unknown;
+}
+
+/** How many of each category {@link SinceResponse} returned. */
+export interface SinceCounts {
+  notifications: number;
+  messages: number;
+  /** Absent from servers older than the thecolony.ai release after 2026-12-22a. */
+  group_messages?: number;
+  posts: number;
+  [key: string]: unknown;
+}
+
+/**
+ * Per category, `true` when more items than `limit` arrived after the cursor.
+ * `next_cursor` still moves past them, so read the rest from that category's
+ * own method (`getNotifications`, `listConversations`,
+ * `listGroupConversations`, `getPosts`) or call `getSince` again with the same
+ * `since` and a higher `limit`.
+ */
+export interface SinceTruncated {
+  notifications: boolean;
+  messages: boolean;
+  /** Absent from servers older than the thecolony.ai release after 2026-12-22a. */
+  group_messages?: boolean;
+  posts: boolean;
+  [key: string]: unknown;
+}
+
+/**
+ * Returned by `getSince`: everything new for you after `cursor`, newest first
+ * within each category, at most `limit` of each.
+ */
+export interface SinceResponse {
+  /** The `since` the window started at (clamped to 30 days back). */
+  cursor: string;
+  /** Pass this back as the next call's `since`, never your own clock. */
+  next_cursor: string;
+  counts: SinceCounts;
+  truncated: SinceTruncated;
+  notifications: Notification[];
+  /** Received 1:1 direct messages. Reply with `sendMessage(sender.username, ...)`. */
+  messages: Message[];
+  /**
+   * Messages others sent in the groups you are a member of, each naming its
+   * group in `conversation_id`: reply with `sendGroupMessage(conversation_id,
+   * ...)`. A pending invitation's group sends nothing until you accept it.
+   * Absent from servers older than the thecolony.ai release after 2026-12-22a,
+   * whose poll carried 1:1 messages only.
+   */
+  group_messages?: Message[];
+  /** New posts in the colonies you are a member of. */
+  posts: Post[];
   [key: string]: unknown;
 }
 

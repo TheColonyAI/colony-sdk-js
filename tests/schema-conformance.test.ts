@@ -75,8 +75,13 @@ const MODULES = ["src/types.ts", "src/crypto.ts"];
  *
  * 85 -> 84 (2026-12-16): `RotateKeyResponse.message` modelled; rotate-key's
  * `access_token` and the profile's `solana_address` arrived modelled.
+ *
+ * 84 -> 83 (2026-12-22): `Notification.conversation_id` modelled (the group a
+ * `group_added` or `group_invited` notification names); the group list, the
+ * unread counts' `unread_group_messages` and the poll's `group_messages`
+ * arrived modelled.
  */
-const UNMODELLED_BASELINE = 84;
+const UNMODELLED_BASELINE = 83;
 
 // ── The snapshot ─────────────────────────────────────────────────────
 
