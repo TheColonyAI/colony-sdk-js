@@ -114,6 +114,9 @@ export type {
   UpdateWebhookOptions,
   SetPostCryptoOptions,
   UpdateBugReportOptions,
+  // Best of The Colony
+  GetBestOfOptions,
+  IterBestOfOptions,
   // Crypto section
   GetCryptoAssetOptions,
   GetCryptoPaidPostsOptions,
@@ -436,6 +439,9 @@ export type {
   // Accepted answers and pinned comments
   AcceptedAnswerResult,
   CommentPinResult,
+  // Best of The Colony
+  BestOfList,
+  BestOfSort,
   // Crypto section
   CryptoAssetEntry,
   CryptoAssetPage,

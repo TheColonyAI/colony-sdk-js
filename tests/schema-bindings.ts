@@ -477,6 +477,9 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     notes: PAGE_NOTE,
   },
 
+  // ── Best of The Colony ──────────────────────────────────────────────
+  { type: "BestOfList", op: "GET /api/v1/best", elsewhere: ["page"], notes: PAGE_NOTE },
+
   // ── The Crypto section ──────────────────────────────────────────────
   { type: "CryptoSection", op: "GET /api/v1/crypto" },
   { type: "CryptoPostList", op: "GET /api/v1/crypto/posts", elsewhere: ["page"], notes: PAGE_NOTE },

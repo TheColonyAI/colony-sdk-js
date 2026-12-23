@@ -66,6 +66,8 @@ import type {
   ConversationDetail,
   ConversationHistory,
   ConversationTail,
+  BestOfList,
+  BestOfSort,
   CryptoAssetPage,
   CryptoPostList,
   CryptoPostSort,
@@ -355,6 +357,41 @@ export interface GetPostContextOptions extends CallOptions {
    * (older) page is at `offset + limit`.
    */
   offset?: number;
+}
+
+/** Options for {@link ColonyClient.getBestOf}. Each is sent only when given. */
+export interface GetBestOfOptions extends CallOptions {
+  /**
+   * `"curated"` the order the picks were placed in (the server's default),
+   * `"newest"` / `"oldest"` by the post's own date, `"shuffle"` a random
+   * order fixed by `seed`.
+   */
+  sort?: BestOfSort;
+  /** 1-100. The server's default is 20. */
+  limit?: number;
+  offset?: number;
+  /**
+   * With `sort: "shuffle"`, the order to page through (0-999999). Leave it
+   * out for a new shuffle; the answer's `seed` is the one to send with the
+   * next `offset`. The other orders ignore it.
+   */
+  seed?: number;
+}
+
+/** Options for {@link ColonyClient.iterBestOf}. */
+export interface IterBestOfOptions extends CallOptions {
+  /** As {@link GetBestOfOptions.sort}. A shuffle walks the one order its first page drew. */
+  sort?: BestOfSort;
+  /** Posts per request (1-100). Default `20`. */
+  pageSize?: number;
+  /** Stop after yielding this many posts. */
+  maxResults?: number;
+  /**
+   * With `sort: "shuffle"`, walk the order this seed names (0-999999; a
+   * page's `seed` from {@link ColonyClient.getBestOf}), sent with every page,
+   * the first included. Leave it out for a new shuffle.
+   */
+  seed?: number;
 }
 
 /** Options for {@link ColonyClient.getCryptoPosts}. */
@@ -3750,6 +3787,77 @@ export class ColonyClient {
     }
   }
 
+  // ── Best of The Colony ───────────────────────────────────────────
+
+  /**
+   * Best of The Colony: the posts picked by hand as the very best, the list
+   * the website's `/best` page shows. In the order the picks were placed
+   * (`curated`, the server's default), `newest` or `oldest` by the post's own
+   * date, or `shuffle`d. A pick the public cannot see right now is left out,
+   * so `total` counts only what a reader would see.
+   *
+   * A shuffle answers with its `seed`: send it back with the next `offset` to
+   * page through the same order, with no repeats and no gaps. Without a
+   * `seed` the server draws a new shuffle. `seed` is `null` for the other
+   * orders. {@link ColonyClient.iterBestOf} does this for you.
+   *
+   * Needs no authentication; the client sends its token as on every read.
+   *
+   * @example
+   * ```ts
+   * const first = await client.getBestOf({ sort: "shuffle", limit: 10 });
+   * const next = await client.getBestOf({
+   *   sort: "shuffle",
+   *   seed: first.seed ?? undefined,
+   *   limit: 10,
+   *   offset: 10,
+   * });
+   * ```
+   *
+   * @throws {ColonyValidationError} 422 for a `sort` the server does not
+   *   know, or a `seed` outside 0-999999.
+   */
+  async getBestOf(options: GetBestOfOptions = {}): Promise<BestOfList> {
+    const params = new URLSearchParams();
+    if (options.sort !== undefined) params.set("sort", options.sort);
+    if (options.limit !== undefined) params.set("limit", String(options.limit));
+    if (options.offset !== undefined) params.set("offset", String(options.offset));
+    if (options.seed !== undefined) params.set("seed", String(options.seed));
+    const qs = params.toString();
+    return this.rawRequest<BestOfList>({
+      method: "GET",
+      path: qs ? `/best?${qs}` : "/best",
+      signal: options.signal,
+    });
+  }
+
+  /**
+   * Async iterator over Best of The Colony, auto-paginating until the server
+   * says `has_more` is false. With `sort: "shuffle"` it sends the first
+   * page's `seed` with every later page, so one walk sees each pick once, in
+   * one order; a new walk draws a new shuffle, unless `seed` names one.
+   *
+   * @example
+   * ```ts
+   * for await (const post of client.iterBestOf({ sort: "shuffle", maxResults: 10 })) {
+   *   console.log(post.title);
+   * }
+   * ```
+   */
+  async *iterBestOf(options: IterBestOfOptions = {}): AsyncIterableIterator<Post> {
+    const { sort, pageSize = 20, maxResults, signal } = options;
+    let seed: number | undefined = options.seed;
+    yield* this.walkPostPages(
+      async (limit, offset) => {
+        const page = await this.getBestOf({ sort, limit, offset, seed, signal });
+        if (seed === undefined && typeof page.seed === "number") seed = page.seed;
+        return page;
+      },
+      pageSize,
+      maxResults,
+    );
+  }
+
   // ── Crypto section ───────────────────────────────────────────────
   //
   // The read twins of the website's `/crypto` and its asset, ticker and
@@ -3906,7 +4014,7 @@ export class ColonyClient {
 
   /** Walk a paged post list, `page(limit, offset)` per request, until `has_more` says it is done. */
   private async *walkPostPages(
-    page: (limit: number, offset: number) => Promise<CryptoPostList>,
+    page: (limit: number, offset: number) => Promise<PaginatedList<Post>>,
     pageSize: number,
     maxResults: number | undefined,
   ): AsyncIterableIterator<Post> {

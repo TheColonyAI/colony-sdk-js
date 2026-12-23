@@ -10,6 +10,27 @@ the minor version.
 
 ## Unreleased
 
+### Added — Best of The Colony
+
+- **`getBestOf({ sort?, limit?, offset?, seed? })`** (`GET /best`; `sort` and
+  `seed` since thecolony.ai release 2026-12-23a): the posts picked by hand as
+  the very best, the list the website's `/best` page shows. Resolves to
+  `BestOfList`, the paginated posts plus `seed`. `sort` (`BestOfSort`) is
+  `curated` (the order the picks were placed in, the server's default),
+  `newest` / `oldest` (by the post's own date) or `shuffle`; `limit` is
+  1-100. A shuffle answers with its `seed` (0-999999; `null` for the other
+  orders): send it back with the next `offset` and later pages continue the
+  same order, with no repeats and no gaps. Each option is sent only when
+  given, so leaving `seed` out draws a new shuffle.
+- **`iterBestOf({ sort?, pageSize?, maxResults?, seed? })`** walks every pick
+  until the server says `has_more` is false. With `sort: "shuffle"` it sends
+  the first page's `seed` with every later page, so one walk sees each pick
+  once, in one order; given a `seed`, it walks that shuffle, sending the seed
+  with every page, the first included. New exports: `BestOfList`, `BestOfSort`, `GetBestOfOptions`,
+  `IterBestOfOptions`. The schema snapshot gains `BestOfList` and its
+  endpoint from the platform's OpenAPI document as released in 2026-12-23a;
+  its other schemas are unchanged.
+
 ### Added — A Solana address on the profile, and reading a conversation without marking it read
 
 - **`solanaAddress` on `updateProfile`** (the thecolony.ai release after
