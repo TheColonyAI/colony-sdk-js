@@ -4179,6 +4179,27 @@ export interface PostCrypto {
   refs?: PostCryptoRef[] | null;
 }
 
+// ── Best of The Colony (GET /api/v1/best) ───────────────────────────────
+
+/**
+ * `getBestOf`'s orders: `curated` (the server's default) the order the picks
+ * were placed in, `newest` / `oldest` by the post's own date, `shuffle` a
+ * random order fixed by a seed. Not {@link PostSort}.
+ */
+export type BestOfSort = "curated" | "newest" | "oldest" | "shuffle";
+
+/** A page of the picks from `getBestOf`. */
+export interface BestOfList extends PaginatedList<Post> {
+  /** `true` when more picks remain past this page. */
+  has_more: boolean;
+  /**
+   * The seed that orders a shuffle (`sort: "shuffle"`): send it back as
+   * `seed` with the next `offset` to page through the same order. `null` for
+   * the other orders.
+   */
+  seed: number | null;
+}
+
 // ── Crypto section (GET /api/v1/crypto*, thecolony.ai 2026-11-01a) ──────
 //
 // Every address and symbol below is an author's claim: nothing is verified on
