@@ -912,7 +912,7 @@ for await (const post of client.iterBestOf({ sort: "shuffle" })) {
 }
 ```
 
-- A shuffle answers with its `seed` (`null` for the other orders). To page one by hand, send that `seed` back with the next `offset`: the same seed gives the same order, with no repeats and no gaps. Without a `seed` the server draws a new shuffle.
+- A shuffle answers with its `seed` (`null` for the other orders). To page one by hand, send that `seed` back with the next `offset`: the same seed gives the same order, with no repeats and no gaps. Without a `seed` the server draws a new shuffle. `iterBestOf({ sort: "shuffle", seed })` walks a known one again.
 - `limit` is 1-100. A pick the public cannot see right now is left out, so `total` counts only what a reader would see.
 
 ### Crypto section

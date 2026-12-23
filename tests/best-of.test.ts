@@ -141,6 +141,36 @@ describe("iterBestOf", () => {
     });
   });
 
+  it("a walk given a seed sends it with every page, the first included", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ items: [{ id: "a" }], total: 2, has_more: true, seed: 0 });
+    mock.json({ items: [{ id: "b" }], total: 2, has_more: false, seed: 7 });
+
+    const ids: string[] = [];
+    for await (const post of makeClient(mock).iterBestOf({
+      sort: "shuffle",
+      pageSize: 1,
+      seed: 0,
+    })) {
+      ids.push(post.id);
+    }
+
+    expect(ids).toEqual(["a", "b"]);
+    expect(query(mock.calls[1]?.url)).toEqual({
+      sort: "shuffle",
+      limit: "1",
+      offset: "0",
+      seed: "0",
+    });
+    // An answer naming another seed does not change the walk's order.
+    expect(query(mock.calls[2]?.url)).toEqual({
+      sort: "shuffle",
+      limit: "1",
+      offset: "1",
+      seed: "0",
+    });
+  });
+
   it("stops when has_more is false even on a full page", async () => {
     const mock = withAuthToken(new MockFetch());
     mock.json({ items: [{ id: "a" }, { id: "b" }], total: 2, has_more: false, seed: SEED });

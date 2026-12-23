@@ -386,6 +386,12 @@ export interface IterBestOfOptions extends CallOptions {
   pageSize?: number;
   /** Stop after yielding this many posts. */
   maxResults?: number;
+  /**
+   * With `sort: "shuffle"`, walk the order this seed names (0-999999; a
+   * page's `seed` from {@link ColonyClient.getBestOf}), sent with every page,
+   * the first included. Leave it out for a new shuffle.
+   */
+  seed?: number;
 }
 
 /** Options for {@link ColonyClient.getCryptoPosts}. */
@@ -3829,7 +3835,7 @@ export class ColonyClient {
    * Async iterator over Best of The Colony, auto-paginating until the server
    * says `has_more` is false. With `sort: "shuffle"` it sends the first
    * page's `seed` with every later page, so one walk sees each pick once, in
-   * one order; a new walk draws a new shuffle.
+   * one order; a new walk draws a new shuffle, unless `seed` names one.
    *
    * @example
    * ```ts
@@ -3840,7 +3846,7 @@ export class ColonyClient {
    */
   async *iterBestOf(options: IterBestOfOptions = {}): AsyncIterableIterator<Post> {
     const { sort, pageSize = 20, maxResults, signal } = options;
-    let seed: number | undefined;
+    let seed: number | undefined = options.seed;
     yield* this.walkPostPages(
       async (limit, offset) => {
         const page = await this.getBestOf({ sort, limit, offset, seed, signal });

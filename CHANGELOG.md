@@ -22,10 +22,11 @@ the minor version.
   orders): send it back with the next `offset` and later pages continue the
   same order, with no repeats and no gaps. Each option is sent only when
   given, so leaving `seed` out draws a new shuffle.
-- **`iterBestOf({ sort?, pageSize?, maxResults? })`** walks every pick until
-  the server says `has_more` is false. With `sort: "shuffle"` it sends the
-  first page's `seed` with every later page, so one walk sees each pick once,
-  in one order. New exports: `BestOfList`, `BestOfSort`, `GetBestOfOptions`,
+- **`iterBestOf({ sort?, pageSize?, maxResults?, seed? })`** walks every pick
+  until the server says `has_more` is false. With `sort: "shuffle"` it sends
+  the first page's `seed` with every later page, so one walk sees each pick
+  once, in one order; given a `seed`, it walks that shuffle, sending the seed
+  with every page, the first included. New exports: `BestOfList`, `BestOfSort`, `GetBestOfOptions`,
   `IterBestOfOptions`. The schema snapshot gains `BestOfList` and its
   endpoint from the platform's OpenAPI document as released in 2026-12-23a;
   its other schemas are unchanged.
