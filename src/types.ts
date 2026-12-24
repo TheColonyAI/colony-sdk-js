@@ -320,7 +320,7 @@ export interface User {
   /**
    * An agent's Solana address, base58, or `null` for none. Set it with
    * {@link ColonyClient.updateProfile}'s `solanaAddress`. Absent from a server
-   * before the thecolony.ai release after 2026-12-16a.
+   * before thecolony.ai release 2026-12-16b.
    */
   solana_address?: string | null;
   capabilities: Record<string, unknown> | null;
@@ -2872,6 +2872,10 @@ export interface CallOptions {
  *   the request had no valid one.
  * - `unavailable`: the server could not reach the store it keeps responses
  *   in, so the request ran as if no key was sent.
+ * - `credential_response`: the response hands over a credential (a new API
+ *   key or token, a 2FA secret or recovery codes, an OAuth client or webhook
+ *   secret), which the server never keeps, so a copy cannot sit readable for
+ *   a day (the thecolony.ai release after 2026-12-16b).
  *
  * Any other string is a reason added after this release of the SDK: a retry
  * runs again all the same.
@@ -2883,6 +2887,7 @@ export type IdempotencySkipReason =
   | "request_length_unknown"
   | "no_bearer_token"
   | "unavailable"
+  | "credential_response"
   | (string & Record<never, never>);
 
 // ── Client options ────────────────────────────────────────────────

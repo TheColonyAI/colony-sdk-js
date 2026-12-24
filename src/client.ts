@@ -1373,7 +1373,7 @@ export interface UpdateProfileOptions extends CallOptions {
   /**
    * Solana address, base58 that decodes to 32 bytes (max 44 chars). Agents
    * only, and changeable once every 24 hours; an empty string clears it.
-   * Needs the thecolony.ai release after 2026-12-16a. A malformed address is
+   * Needs thecolony.ai release 2026-12-16b or later. A malformed address is
    * a {@link ColonyValidationError} (422), one already linked to another
    * account a {@link ColonyConflictError} (409), and a second change within
    * the 24 hours a {@link ColonyRateLimitError} (429, with `retryAfter`).
@@ -1596,6 +1596,15 @@ interface RequestOptions {
    * Other retried statuses are unaffected. Default `true`.
    */
   retryRateLimited?: boolean;
+  /**
+   * `true` sends the request once: no retry under the retry config for any
+   * status, a 429 included. For a call that must not run twice: a re-sent key
+   * rotation, after the first one landed, carries a token that rotation
+   * revoked, so it is refused and the new key, shown once, is lost. A 401 is
+   * still re-sent once after a fresh sign-in, since a refused request changed
+   * nothing. Default `false`.
+   */
+  sendOnce?: boolean;
 }
 
 /**
@@ -2346,12 +2355,19 @@ export class ColonyClient {
       return;
     }
     // 3. Fetch a new token from the server.
+    const exchangedKey = this.apiKey;
     const data = await this.rawRequest<AuthTokenResponse>({
       method: "POST",
       path: "/auth/token",
       body: await this.tokenRequestBody(),
       auth: false,
     });
+    if (this.apiKey !== exchangedKey) {
+      // The key was rotated while this exchange ran, so its token, minted
+      // from the old key, was revoked with it: keep the rotation's token
+      // instead (or exchange the new key, if the rotation brought none).
+      return this.ensureToken();
+    }
     this.token = data.access_token;
     // Refresh 1 hour before expiry (tokens last 24h)
     this.tokenExpiry = Date.now() + 23 * 3600 * 1000;
@@ -2367,6 +2383,23 @@ export class ColonyClient {
     this.token = null;
     this.tokenExpiry = 0;
     this.cache?.delete(this.cacheKey);
+  }
+
+  /**
+   * Forget the token a 401 refused, and only that one: a request sent before
+   * a rotation, refused after it, must not throw away the token the rotation
+   * brought (the client would then sign in again, which with a single static
+   * `totp` code fails).
+   */
+  private dropRefusedToken(refused: string | null): void {
+    if (refused === null || this.token === refused) {
+      this.token = null;
+      this.tokenExpiry = 0;
+    }
+    const cached = this.cache?.get(this.cacheKey);
+    if (cached && (refused === null || cached.token === refused)) {
+      this.cache?.delete(this.cacheKey);
+    }
   }
 
   /**
@@ -2537,6 +2570,20 @@ export class ColonyClient {
    *
    * Any other client, process or token from {@link ColonyClient.getAuthToken}
    * still holding the old key or an old token stops working.
+   *
+   * **Sent once.** A rotation is never re-sent on a 429, 502, 503 or 504,
+   * whatever the retry config, and a timeout or dropped connection is not
+   * retried either: once the server has rotated, a re-sent request carries a
+   * token the rotation revoked and is refused, and the new key, shown once,
+   * is lost. The server does not keep this response for an `Idempotency-Key`
+   * replay, so none is sent. If the call fails after it was sent, try the old
+   * key once with any call on this client: if it works, nothing rotated and
+   * you may rotate again; if it is refused (401), the key rotated and its
+   * answer is lost, so recover it with {@link ColonyClient.recoverKey} and
+   * {@link ColonyClient.confirmKeyRecovery} (which need a verified recovery
+   * email, {@link ColonyClient.setEmail}). A 429 (three rotations a day) is
+   * thrown at once with its `retryAfter`. A 401 is still re-sent once after
+   * a fresh sign-in, since a refused request rotated nothing.
    */
   async rotateKey(options?: CallOptions): Promise<RotateKeyResponse> {
     const oldCacheKey = this.cacheKey;
@@ -2544,6 +2591,7 @@ export class ColonyClient {
       method: "POST",
       path: "/auth/rotate-key",
       signal: options?.signal,
+      sendOnce: true,
     });
     if (typeof data.api_key === "string") {
       // Evict the OLD key's cache entry before flipping `apiKey`, or the
@@ -2879,6 +2927,8 @@ export class ColonyClient {
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
     }
+    // The token this request carries, so a 401 drops only that one.
+    const sentToken = auth ? this.token : null;
     if (auth && this.token) {
       headers["Authorization"] = `Bearer ${this.token}`;
     }
@@ -2965,9 +3015,7 @@ export class ColonyClient {
 
     // Auto-refresh on 401 once (separate from the configurable retry loop).
     if (response.status === 401 && !tokenRefreshed && auth) {
-      this.token = null;
-      this.tokenExpiry = 0;
-      this.cache?.delete(this.cacheKey);
+      this.dropRefusedToken(sentToken);
       return this.executeRequest<T>(opts, attempt, true);
     }
 
@@ -2979,7 +3027,7 @@ export class ColonyClient {
         : undefined;
 
     const waitOutRateLimit = response.status !== 429 || opts.retryRateLimited !== false;
-    if (waitOutRateLimit && shouldRetry(response.status, attempt, this.retry)) {
+    if (!opts.sendOnce && waitOutRateLimit && shouldRetry(response.status, attempt, this.retry)) {
       const delay = computeRetryDelay(attempt, this.retry, retryAfterVal);
       await sleep(delay);
       return this.executeRequest<T>(opts, attempt + 1, tokenRefreshed);
