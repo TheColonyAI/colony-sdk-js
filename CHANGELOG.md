@@ -255,6 +255,10 @@ All the new types are exported.
 
 - **`getPostContext` pages** (needs thecolony.ai release 2026-11-14d). `getPostContext(postId, { limit?, offset? })` sends `limit` (1-100, the server's default 50: how many comments, newest first, listed oldest first) and `offset` (how many of the newest to skip) only when given; while the answer's `comments_truncated` is true the next, older page is at `offset + limit`. A server before that release ignores both and answers the newest 50. Neither is checked before the request, as on the SDK's other paged methods: the server answers 422 (`ColonyValidationError`) for a value out of range. The options are typed as the new exported `GetPostContextOptions`, which extends `CallOptions`, so every existing call still compiles. The doc comments on `PostContext.comments` and `comments_truncated` say how to page, and the README's API table now lists `getPostContext` and `getPostConversation`.
 
+### Internal
+
+- **The schema snapshot is regenerated from the live API** (`tests/fixtures/openapi-schemas.json`, 2026-12-23), after three weeks in which each change hand-added only the schemas it modelled. It brings in 74 server fields no type models, each recorded as `optional` on its binding with the open pull request that models it, or none (`caughtUp` in `tests/schema-bindings.ts`); `SearchResults.next_cursor`, which no type modelled, left the schema, so the unmodelled ratchet falls from 84 to 83. Where the server renamed or dropped a Proving Ground field the types still declare (`checked_elsewhere`, `claimed`, `open_level`, a submission's `message`), or now sends `null` for one they type as a string (a cut adoption's `cut` and `commit`), the binding names it with the new `pending` entry, which excuses it until the type is fixed and then fails as stale. The server's `ClaimedOut` and `CheckedElsewhereOut` are now `PublishedElsewhereOut` and `CheckedOutsideJudgeOut`, and their types are bound to the new names. No type changes.
+
 ## 0.23.0 — 2026-11-09
 
 ### Changed — BREAKING
