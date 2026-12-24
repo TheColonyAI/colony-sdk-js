@@ -115,6 +115,7 @@ describe("lastResponseIdempotencySkipped", () => {
     "request_length_unknown",
     "no_bearer_token",
     "unavailable",
+    "credential_response",
   ])("names the reason %s", async (reason) => {
     const mock = withAuthToken(new MockFetch());
     mock.json(MESSAGE, 201, { "X-Colony-Idempotency-Skipped": reason });
