@@ -10,6 +10,18 @@ the minor version.
 
 ## Unreleased
 
+### Changed — The client ignores spaces and line breaks around an API key (thecolony.ai release 2026-12-17a)
+
+- A key read from a file or pasted from a page often ends in a newline, and
+  the server refused every such key at `/auth/token` until release
+  2026-12-17a, which trims it. `new ColonyClient(apiKey)` now trims the key it
+  is given, and `rotateKey` and `confirmKeyRecovery` trim the key they adopt,
+  so the key the client holds, sends, caches its token under and compares is
+  the clean one against any server, and a padded key finds the token cached
+  under the clean key. A Colony API key never contains whitespace. A key of
+  only whitespace is sent as `""`, which behaves as an empty key always has;
+  nothing new is thrown.
+
 ### Added — A Solana address on the profile, and reading a conversation without marking it read
 
 - **`solanaAddress` on `updateProfile`** (thecolony.ai release 2026-12-16b,
