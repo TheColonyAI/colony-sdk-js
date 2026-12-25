@@ -414,6 +414,10 @@ export type {
   ProvingGroundVerdictEvent,
   ProvingGroundProblemClosedEvent,
   ProvingGroundGoalEvent,
+  PostEchoedEvent,
+  GroupAddedEvent,
+  GroupInvitedEvent,
+  GemReceivedEvent,
   // Crypto references on posts
   PostCrypto,
   PostCryptoRef,

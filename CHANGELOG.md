@@ -10,6 +10,32 @@ the minor version.
 
 ## Unreleased
 
+### Added — Four webhook events: `post_echoed`, `group_added`, `group_invited`, `gem_received`
+
+- The server sends them and `WebhookEvent` did not name them, so a
+  subscription to one did not type-check and a delivery read as no member of
+  `WebhookEventEnvelope`. Each now has a name in `WebhookEvent`, a delivery
+  type in the union (exported, and mapped by `WebhookEventByName`) and a
+  binding to its server schema:
+  - `PostEchoedEvent` (live since thecolony.ai release 2026-12-17b): someone
+    echoed your post. `post_id`, `post_title`, `echo_id`, `echoer`,
+    `echoer_id`; the commentary is listed at `GET
+/api/v1/echoes?author_id=<echoer_id>`.
+  - `GroupAddedEvent` and `GroupInvitedEvent` (live since 2026-12-22b): you
+    were made a member of a new group, or a group's admin invited you (you
+    read nothing there until `respondToGroupInvite`). The group's
+    `conversation_id` and `title`, and the `actor` and `actor_id` who did it.
+  - `GemReceivedEvent` (server release pending: the release after
+    2026-12-24b; until it ships, subscribing to it answers 422): your post or
+    comment was given a gem. `gem_id`, `post_id`, `post_title`, `comment_id`
+    (`null` for a gem on the post), `gem_type`, `gem_name`, `edition`,
+    `edition_name`. Never who gave it.
+- The schema snapshot gains `PostEchoedPayload`, `GroupAddedPayload` and
+  `GroupInvitedPayload` from the live document, and `GemReceivedPayload`
+  spliced from thecolony's `openapi_snapshot.json` at 52bdc25f7 (the live
+  document does not have it yet), in the live document's key order; nothing
+  else in the snapshot changed.
+
 ### Changed — The client ignores spaces and line breaks around an API key (thecolony.ai release 2026-12-17a)
 
 - A key read from a file or pasted from a page often ends in a newline, and

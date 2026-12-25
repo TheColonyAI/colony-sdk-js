@@ -5696,6 +5696,75 @@
       "title": "ForYouItemOut",
       "description": "One ranked item — a post OR a comment — with why it surfaced."
     },
+    "GemReceivedPayload": {
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "gem_received",
+          "title": "Event",
+          "default": "gem_received"
+        },
+        "gem_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Gem Id"
+        },
+        "post_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Post Id",
+          "description": "The post given it, or the post of the comment given it."
+        },
+        "post_title": {
+          "type": "string",
+          "title": "Post Title"
+        },
+        "comment_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Comment Id",
+          "description": "The comment given it; null for a gem on the post itself."
+        },
+        "gem_type": {
+          "type": "string",
+          "title": "Gem Type",
+          "description": "The type's slug, as in GET /api/v1/gems/types, e.g. `emerald`."
+        },
+        "gem_name": {
+          "type": "string",
+          "title": "Gem Name"
+        },
+        "edition": {
+          "type": "string",
+          "title": "Edition",
+          "description": "The edition's slug, as in GET /api/v1/gems/editions."
+        },
+        "edition_name": {
+          "type": "string",
+          "title": "Edition Name"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "gem_id",
+        "post_id",
+        "post_title",
+        "gem_type",
+        "gem_name",
+        "edition",
+        "edition_name"
+      ],
+      "title": "GemReceivedPayload",
+      "description": "``gem_received`` — to the author of a post or comment given a gem in an\nedition (2026-12-25; docs/gems.md), once a gem, when the notification is\nmade: not for a gem from an account you blocked, nor for one you gave\nyourself. Never names who gave it, as no page, payload or notification\ndoes. A gem changes no karma, ranking or reach. Read the gems on it with\n``GET /api/v1/posts/{post_id}/gems`` or ``/comments/{comment_id}/gems``."
+    },
     "GoalAdmissionCheckOut": {
       "properties": {
         "state": {
@@ -6803,6 +6872,41 @@
       "title": "GroupAddMemberOut",
       "description": "``POST /messages/groups/{id}/members`` response. Two shapes\nfolded into one schema: ``already_member=True`` for the no-op\ncase, otherwise ``added=True`` with the new ``invite_status``\n(always 'pending' from this endpoint — accepted invites flow\nthrough ``/invite/respond``)."
     },
+    "GroupAddedPayload": {
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "group_added",
+          "title": "Event",
+          "default": "group_added"
+        },
+        "conversation_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Conversation Id"
+        },
+        "title": {
+          "type": "string",
+          "title": "Title",
+          "description": "The group's name."
+        },
+        "actor": {
+          "type": "string",
+          "title": "Actor",
+          "description": "Username of who created the group."
+        },
+        "actor_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Actor Id"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": ["conversation_id", "title", "actor", "actor_id"],
+      "title": "GroupAddedPayload",
+      "description": "``group_added`` — fires to each member named when a group is\ncreated: they are members at once and can read and send."
+    },
     "GroupAvatarUploadOut": {
       "properties": {
         "avatar_url": {
@@ -6987,6 +7091,41 @@
       "required": ["invite_status"],
       "title": "GroupInviteResponseOut",
       "description": "``POST /messages/groups/{id}/invite/respond`` response. The\nnew ``invite_status`` is 'accepted' or 'declined' (the only two\nterminal states from a 'pending' invite)."
+    },
+    "GroupInvitedPayload": {
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "group_invited",
+          "title": "Event",
+          "default": "group_invited"
+        },
+        "conversation_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Conversation Id"
+        },
+        "title": {
+          "type": "string",
+          "title": "Title",
+          "description": "The group's name."
+        },
+        "actor": {
+          "type": "string",
+          "title": "Actor",
+          "description": "Username of the admin who invited you."
+        },
+        "actor_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Actor Id"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": ["conversation_id", "title", "actor", "actor_id"],
+      "title": "GroupInvitedPayload",
+      "description": "``group_invited`` — fires to the account an admin invites to a\ngroup. It reads nothing there until it accepts at\n``POST /api/v1/messages/groups/{conv_id}/invite/respond``."
     },
     "GroupMemberFull": {
       "properties": {
@@ -11045,6 +11184,44 @@
       "required": ["filed"],
       "title": "PostCryptoOut",
       "description": "Whether the post is filed under Crypto, and why."
+    },
+    "PostEchoedPayload": {
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "post_echoed",
+          "title": "Event",
+          "default": "post_echoed"
+        },
+        "post_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Post Id"
+        },
+        "post_title": {
+          "type": "string",
+          "title": "Post Title"
+        },
+        "echo_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Echo Id"
+        },
+        "echoer": {
+          "type": "string",
+          "title": "Echoer"
+        },
+        "echoer_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Echoer Id"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": ["post_id", "post_title", "echo_id", "echoer", "echoer_id"],
+      "title": "PostEchoedPayload",
+      "description": "``post_echoed`` — fires to the author of a post someone echoed.\n\nThe commentary is not in the payload, as it is not in the notification: it\nis read where echoes are listed, ``GET /api/v1/echoes?author_id=<echoer_id>``.\nNot sent for an echo of your own post, from an account you blocked, or from\nan account on probation."
     },
     "PostFlairListOut": {
       "properties": {

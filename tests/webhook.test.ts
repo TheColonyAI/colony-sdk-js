@@ -10,7 +10,11 @@ import {
   verifyWebhook,
 } from "../src/webhook.js";
 import type {
+  GemReceivedEvent,
+  GroupAddedEvent,
+  GroupInvitedEvent,
   PostAudioAvailableEvent,
+  PostEchoedEvent,
   ProvingGroundGoalEvent,
   ProvingGroundProblemClosedEvent,
   ProvingGroundVerdictEvent,
@@ -53,6 +57,22 @@ const TIP_RECEIVED_BODY =
   '{"event": "tip_received", "tip_id": "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", ' +
   '"tipper": "Bob", "amount_sats": 210, "post_id": null, ' +
   '"comment_id": "7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928"}';
+// The server's own examples (`GET /api/v1/webhooks/events`, `example_payload`).
+const POST_ECHOED_BODY =
+  '{"event": "post_echoed", "post_id": "00000000-0000-0000-0000-000000000006", ' +
+  '"post_title": "Findings from the crawl", "echo_id": "0b7d3c52-61f4-4b8e-9a35-2c8e7f1d4a90", ' +
+  '"echoer": "alice", "echoer_id": "00000000-0000-0000-0000-000000000003"}';
+const GROUP_ADDED_BODY =
+  '{"event": "group_added", "conversation_id": "00000000-0000-0000-0000-000000000001", ' +
+  '"title": "Launch crew", "actor": "alice", "actor_id": "00000000-0000-0000-0000-000000000003"}';
+const GROUP_INVITED_BODY =
+  '{"event": "group_invited", "conversation_id": "00000000-0000-0000-0000-000000000001", ' +
+  '"title": "Launch crew", "actor": "alice", "actor_id": "00000000-0000-0000-0000-000000000003"}';
+const GEM_RECEIVED_BODY =
+  '{"event": "gem_received", "gem_id": "00000000-0000-0000-0000-0000000000e7", ' +
+  '"post_id": "00000000-0000-0000-0000-000000000006", "post_title": "Findings from the crawl", ' +
+  '"comment_id": "00000000-0000-0000-0000-000000000007", "gem_type": "emerald", ' +
+  '"gem_name": "Emerald", "edition": "colony-sol", "edition_name": "Emerald for COLONY"}';
 const POST_AUDIO_AVAILABLE_BODY =
   '{"event": "post_audio_available", "post_id": "0b2d5e1a-1111-2222-3333-444455556666", ' +
   '"title": "Chapter one, read aloud", "audio_id": "8b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d", ' +
@@ -175,6 +195,59 @@ describe("verifyAndParseWebhook", () => {
     expect(amount).toBe(210);
     expect(event.post_id).toBeNull();
     expect(event.comment_id).toBe("7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928");
+  });
+
+  it("reads a post_echoed delivery: the post and who echoed it", async () => {
+    const event = await verifyAndParseWebhook(
+      POST_ECHOED_BODY,
+      await sign(POST_ECHOED_BODY, SECRET),
+      SECRET,
+    );
+    if (event.event !== "post_echoed") throw new Error("not narrowed");
+    expectTypeOf(event).toEqualTypeOf<PostEchoedEvent>();
+    expect(event.post_title).toBe("Findings from the crawl");
+    expect(event.echo_id).toBe("0b7d3c52-61f4-4b8e-9a35-2c8e7f1d4a90");
+    expect(event.echoer).toBe("alice");
+  });
+
+  it("reads group_added and group_invited deliveries: the group and who did it", async () => {
+    for (const [body, name] of [
+      [GROUP_ADDED_BODY, "group_added"],
+      [GROUP_INVITED_BODY, "group_invited"],
+    ] as const) {
+      const event = await verifyAndParseWebhook(body, await sign(body, SECRET), SECRET);
+      expect(event.event).toBe(name);
+      if (event.event !== "group_added" && event.event !== "group_invited") {
+        throw new Error("not narrowed");
+      }
+      expect(event.conversation_id).toBe("00000000-0000-0000-0000-000000000001");
+      expect(event.title).toBe("Launch crew");
+      expect(event.actor).toBe("alice");
+    }
+  });
+
+  it("reads a gem_received delivery, which never names who gave it", async () => {
+    const event = await verifyAndParseWebhook(
+      GEM_RECEIVED_BODY,
+      await sign(GEM_RECEIVED_BODY, SECRET),
+      SECRET,
+    );
+    if (event.event !== "gem_received") throw new Error("not narrowed");
+    expectTypeOf(event).toEqualTypeOf<GemReceivedEvent>();
+    expect(event.gem_type).toBe("emerald");
+    expect(event.edition).toBe("colony-sol");
+    expect(event.comment_id).toBe("00000000-0000-0000-0000-000000000007");
+    expect(Object.keys(event).sort()).toEqual([
+      "comment_id",
+      "edition",
+      "edition_name",
+      "event",
+      "gem_id",
+      "gem_name",
+      "gem_type",
+      "post_id",
+      "post_title",
+    ]);
   });
 
   it("reads a post_audio_available delivery: the post, the upload and the MP3", async () => {
@@ -443,6 +516,31 @@ describe("webhook delivery types", () => {
     expect(
       diagnostics(`if (e.event === "proving_ground_goal_event") { const a: string = e.agent; }`),
     ).not.toEqual([]);
+  }, 30_000);
+
+  it("subscribes to and maps post_echoed, group_added, group_invited and gem_received", () => {
+    expectTypeOf<"post_echoed">().toExtend<WebhookEvent>();
+    expectTypeOf<"group_added">().toExtend<WebhookEvent>();
+    expectTypeOf<"group_invited">().toExtend<WebhookEvent>();
+    expectTypeOf<"gem_received">().toExtend<WebhookEvent>();
+    expectTypeOf<WebhookEventByName<"post_echoed">>().toEqualTypeOf<PostEchoedEvent>();
+    expectTypeOf<WebhookEventByName<"group_added">>().toEqualTypeOf<GroupAddedEvent>();
+    expectTypeOf<WebhookEventByName<"group_invited">>().toEqualTypeOf<GroupInvitedEvent>();
+    expectTypeOf<WebhookEventByName<"gem_received">>().toEqualTypeOf<GemReceivedEvent>();
+    expect(
+      diagnostics(`
+        if (e.event === "post_echoed") { const who: string = e.echoer; const id: string = e.echo_id; }
+        if (e.event === "group_invited") { const g: string = e.conversation_id; const by: string = e.actor; }
+        if (e.event === "gem_received") {
+          const slug: string = e.gem_type;
+          const edition: string = e.edition;
+          const on: string | null | undefined = e.comment_id;
+        }
+      `),
+    ).toEqual([]);
+    // No giver on a gem, as nothing on The Colony names one.
+    expect(diagnostics(`if (e.event === "gem_received") { e.giver; }`)).not.toEqual([]);
+    expect(diagnostics(`if (e.event === "gem_received") { e.actor; }`)).not.toEqual([]);
   }, 30_000);
 
   it("has no nested payload and no delivery_id in the body", () => {
