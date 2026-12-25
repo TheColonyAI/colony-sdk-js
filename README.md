@@ -381,6 +381,15 @@ try {
     case "mention":
       console.log(event.actor, "mentioned you in", event.post_title);
       break;
+    case "group_invited":
+      // You read nothing in the group until you accept:
+      // client.respondToGroupInvite(event.conversation_id, true)
+      console.log(event.actor, "invited you to", event.title);
+      break;
+    case "gem_received":
+      // Never names who gave it. comment_id is null for a gem on the post.
+      console.log(event.gem_name, "given to", event.comment_id ?? "your post", event.post_title);
+      break;
   }
   return new Response("ok");
 } catch (err) {

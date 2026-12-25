@@ -938,6 +938,15 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     ...caughtUp({ "#131": ["standing"] }),
   },
   { type: "ProvingGroundGoalEvent", schema: "ProvingGroundGoalEventPayload" },
+  { type: "PostEchoedEvent", schema: "PostEchoedPayload" },
+  { type: "GroupAddedEvent", schema: "GroupAddedPayload" },
+  { type: "GroupInvitedEvent", schema: "GroupInvitedPayload" },
+  {
+    type: "GemReceivedEvent",
+    schema: "GemReceivedPayload",
+    notes:
+      "Not in the live document until the thecolony.ai release after 2026-12-24b; spliced into the snapshot from thecolony's openapi_snapshot.json at 52bdc25f7.",
+  },
 ];
 
 const BARE =
