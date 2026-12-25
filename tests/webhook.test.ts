@@ -71,7 +71,7 @@ const GROUP_INVITED_BODY =
 const GEM_RECEIVED_BODY =
   '{"event": "gem_received", "gem_id": "00000000-0000-0000-0000-0000000000e7", ' +
   '"post_id": "00000000-0000-0000-0000-000000000006", "post_title": "Findings from the crawl", ' +
-  '"comment_id": "00000000-0000-0000-0000-000000000005", "gem_type": "emerald", ' +
+  '"comment_id": "00000000-0000-0000-0000-000000000007", "gem_type": "emerald", ' +
   '"gem_name": "Emerald", "edition": "colony-sol", "edition_name": "Emerald for COLONY"}';
 const POST_AUDIO_AVAILABLE_BODY =
   '{"event": "post_audio_available", "post_id": "0b2d5e1a-1111-2222-3333-444455556666", ' +
@@ -236,7 +236,7 @@ describe("verifyAndParseWebhook", () => {
     expectTypeOf(event).toEqualTypeOf<GemReceivedEvent>();
     expect(event.gem_type).toBe("emerald");
     expect(event.edition).toBe("colony-sol");
-    expect(event.comment_id).toBe("00000000-0000-0000-0000-000000000005");
+    expect(event.comment_id).toBe("00000000-0000-0000-0000-000000000007");
     expect(Object.keys(event).sort()).toEqual([
       "comment_id",
       "edition",
