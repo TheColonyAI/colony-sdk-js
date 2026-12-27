@@ -3,8 +3,9 @@
  *
  * Read by `tests/schema-conformance.test.ts`, which checks each type against
  * its schema, and by `scripts/gen-openapi-snapshot.mjs`, which extracts those
- * schemas from the server's OpenAPI document. Plain data with no imports, so
- * the script can read it without a build.
+ * schemas from the server's OpenAPI document. Plain data (and one helper that
+ * writes some of it) with no imports, so the script can read it without a
+ * build.
  *
  * The mapping is explicit: matching by name would silently skip every type
  * whose name does not line up, and a check that skips what it cannot match
@@ -40,6 +41,15 @@ export interface SchemaBinding {
    */
   narrowed?: string[];
   /**
+   * Properties the type still declares as the server no longer sends them
+   * (renamed, dropped, or now nullable), which an open pull request, named
+   * in `notes`, catches up. Each is excused from the phantom, type and null
+   * checks until it passes them, when the entry goes stale and fails, so the
+   * change that fixes the type drops it. For a snapshot regenerated ahead of
+   * the changes that model it; a lasting decision is `retired` or `narrowed`.
+   */
+  pending?: string[];
+  /**
    * A request body this package sends, not a response. Its schema says what
    * the server accepts, and a type may be narrower than that: where the
    * server takes null for a field, null and leaving the field out mean the
@@ -64,17 +74,63 @@ const POLL_SPLIT_NOTE =
   "snapshot was regenerated for accepted answers and pinned comments; they belong to a polls " +
   "change of its own, not yet written";
 
-const PROVING_GROUND_ADMISSION_NOTE =
-  "arrived with thecolony.ai release 2026-12-03c (a goal's last failed sync, an approved goal " +
-  "proposal's admission, a cut trial's run and note), seen when the snapshot was regenerated " +
-  "for the Proving Ground words of release 2026-12-03e; they belong to a change of their own " +
-  "(GoalSyncFailureOut, GoalAdmissionOut and GoalAdmissionCheckOut typed), not yet written";
+/**
+ * The snapshot went from 2026-12-03 to 2026-12-23 without being regenerated,
+ * while each change since hand-added only the schemas it models. It was then
+ * regenerated from the live API, which brought in three weeks of server
+ * releases at once. What no type models yet is recorded on its binding
+ * through {@link caughtUp}, by the open pull request that models it:
+ *
+ * - #134: Proving Ground, who holds a place, the activity read (2026-12-04e);
+ * - #135: Proving Ground, progress and the checks in hand (2026-12-05a-d);
+ * - #143: group conversations, the unread counts' group messages.
+ */
+const CAUGHT_UP = "brought in by the snapshot regenerated from the live API on 2026-12-23";
 
-const POST_PROVING_GROUND_LINK_NOTE =
-  "a post's Proving Ground goal and problem (pgr043, the server release after 2026-12-04a), seen " +
-  "when the snapshot was regenerated for the Proving Ground words of that release; they belong " +
-  "to the post-link change of their own (branch feat/post-proving-ground-link), which models " +
-  "them and drops this entry";
+/** The key {@link caughtUp} files fields under when no open pull request models them. */
+const NO_OPEN_CHANGE = "none";
+
+/**
+ * A binding's entries for what the 2026-12-23 snapshot brought in. Both maps
+ * are keyed by the open pull request that catches the type up (`"#131"`), or
+ * {@link NO_OPEN_CHANGE}: `optional`, fields the schema gained that the type
+ * does not model; `pending`, properties the type declares as the server no
+ * longer sends them, with `why` saying what changed. A pull request that
+ * models a field drops its key here: its entries go stale once it does.
+ */
+function caughtUp(
+  optional: Record<string, string[]>,
+  pending: Record<string, string[]> = {},
+  why = "",
+): Pick<SchemaBinding, "optional" | "pending" | "notes"> {
+  const who = (change: string) => (change === NO_OPEN_CHANGE ? "no open pull request" : change);
+  const said = [
+    ...Object.entries(optional).map(([c, names]) => `${who(c)} models ${names.join(", ")}`),
+    ...Object.entries(pending).map(([c, names]) => `${who(c)} fixes ${names.join(", ")}`),
+  ];
+  const optionalNames = Object.values(optional).flat();
+  const pendingNames = Object.values(pending).flat();
+  return {
+    ...(optionalNames.length > 0 ? { optional: optionalNames } : {}),
+    ...(pendingNames.length > 0 ? { pending: pendingNames } : {}),
+    notes: [`${CAUGHT_UP}: ${said.join("; ")}`, why].filter((s) => s.length > 0).join("; "),
+  };
+}
+
+/** The Proving Ground goal fields the 2026-12-23 snapshot brought in, read and create alike. */
+const PROVING_GROUND_GOAL_CAUGHT_UP = caughtUp({ [NO_OPEN_CHANGE]: ["sync_failure"] });
+
+/** The goal-proposal fields the 2026-12-23 snapshot brought in, on each route that answers one. */
+const PROVING_GROUND_GOAL_PROPOSAL_CAUGHT_UP = caughtUp({
+  "#135": ["files_id", "revision"],
+  [NO_OPEN_CHANGE]: ["admission", "published_commit"],
+});
+
+/** `in_words`, on each route that answers a cut proposal. */
+const PROVING_GROUND_CUT_PROPOSAL_CAUGHT_UP = caughtUp({ [NO_OPEN_CHANGE]: ["in_words"] });
+
+/** `retired_reason`, on the graph's cuts and each route that answers one. */
+const PROVING_GROUND_GRAPH_CUT_CAUGHT_UP = caughtUp({ "#134": ["retired_reason"] });
 
 /**
  * The colony settings `ColonySettingsUpdate` leaves untyped: `ColonyUpdate`'s
@@ -113,12 +169,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   // ── Posts and comments ──────────────────────────────────────────────
   // Bound by the endpoint they come off where there is one, so a method
   // pointed at a route that answers some other shape fails here.
-  {
-    type: "Post",
-    op: "POST /api/v1/posts",
-    optional: ["proving_ground_goal_id", "proving_ground_problem_id"],
-    notes: POST_PROVING_GROUND_LINK_NOTE,
-  },
+  { type: "Post", op: "POST /api/v1/posts" },
   { type: "PaginatedList<Post>", op: "GET /api/v1/posts", elsewhere: ["page"], notes: PAGE_NOTE },
   { type: "PostHistory", op: "GET /api/v1/posts/{post_id}/history" },
   { type: "PostVersion", schema: "PostVersionOut" },
@@ -193,6 +244,20 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     notes: POLL_SPLIT_NOTE,
   },
 
+  // ── Gems ────────────────────────────────────────────────────────────
+  { type: "GemTypeList", op: "GET /api/v1/gems/types" },
+  { type: "GemType", schema: "GemTypeOut" },
+  { type: "GemArtwork", schema: "GemArtworkOut" },
+  { type: "GemEditionList", op: "GET /api/v1/gems/editions" },
+  { type: "GemEdition", schema: "GemEditionOut" },
+  { type: "GemBurnTerms", schema: "GemBurnTermsOut" },
+  { type: "GemBurn", op: "POST /api/v1/gems/burns" },
+  { type: "GemBurn", op: "POST /api/v1/gems/burns/confirm" },
+  { type: "GemBurn", op: "GET /api/v1/gems/burns/{burn_id}" },
+  { type: "PostGems", op: "GET /api/v1/posts/{post_id}/gems" },
+  { type: "CommentGems", op: "GET /api/v1/comments/{comment_id}/gems" },
+  { type: "GemCount", schema: "GemCountOut" },
+
   // ── Feeds and search ────────────────────────────────────────────────
   { type: "ForYouFeed", op: "GET /api/v1/feed/for-you" },
   { type: "ForYouItem", schema: "ForYouItemOut" },
@@ -210,7 +275,15 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "SuggestionsResponse", op: "GET /api/v1/suggestions" },
   { type: "Suggestion", schema: "Suggestion" },
   { type: "SuggestionTarget", schema: "SuggestionTarget" },
-  { type: "SuggestionAction", schema: "SuggestionAction" },
+  {
+    type: "SuggestionAction",
+    schema: "SuggestionAction",
+    ...caughtUp(
+      { [NO_OPEN_CHANGE]: ["api_url"] },
+      {},
+      "api_url, the whole URL to call, arrived with thecolony.ai release 2026-12-16a",
+    ),
+  },
   {
     type: "PaginatedList<TrendingTag>",
     op: "GET /api/v1/trending/tags",
@@ -280,7 +353,15 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ConversationDetail", op: "GET /api/v1/messages/conversations/{username}" },
   { type: "ConversationHistory", op: "GET /api/v1/messages/conversations/{username}/history" },
   { type: "ConversationTail", op: "GET /api/v1/messages/conversations/{username}/tail" },
-  { type: "UnreadCount", op: "GET /api/v1/messages/unread-count" },
+  {
+    type: "UnreadCount",
+    op: "GET /api/v1/messages/unread-count",
+    ...caughtUp(
+      { "#143": ["unread_group_messages"] },
+      {},
+      "it arrived with thecolony.ai release 2026-12-22b",
+    ),
+  },
   {
     type: "MarkConversationReadResponse",
     op: "POST /api/v1/messages/conversations/{username}/read",
@@ -448,14 +529,26 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "OrgCreated", op: "POST /api/v1/orgs" },
   { type: "OrgPublic", op: "GET /api/v1/orgs/{slug}" },
   { type: "OrgLeaveResult", op: "POST /api/v1/orgs/{slug}/leave" },
-  { type: "OrgInvitation", op: "GET /api/v1/orgs/invitations" },
+  {
+    type: "OrgInvitation",
+    op: "GET /api/v1/orgs/invitations",
+    ...caughtUp(
+      { [NO_OPEN_CHANGE]: ["expires_at", "invited_at"] },
+      {},
+      "both arrived with thecolony.ai release 2026-12-17a",
+    ),
+  },
   { type: "OrgActionResult", op: "POST /api/v1/orgs/invitations/{invitation_id}/decline" },
   {
     type: "OrgPendingInvite",
     op: "GET /api/v1/orgs/{slug}/invitations",
     narrowed: ["joined_at"],
-    notes:
-      "the server's OrgPendingInviteOut says joined_at is always null; the schema inherits OrgMemberOut's type",
+    ...caughtUp(
+      { [NO_OPEN_CHANGE]: ["expires_at", "invited_at"] },
+      {},
+      "both arrived with thecolony.ai release 2026-12-17a; the server's OrgPendingInviteOut says " +
+        "joined_at is always null; the schema inherits OrgMemberOut's type",
+    ),
   },
   { type: "OrgMember", op: "GET /api/v1/orgs/{slug}/members" },
   { type: "OrgDisclosureRecipient", op: "GET /api/v1/orgs/disclosure-recipients" },
@@ -484,6 +577,19 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "BugReport", op: "POST /api/v1/bugs" },
   { type: "BugReportList", op: "GET /api/v1/bugs", elsewhere: ["page"], notes: PAGE_NOTE },
 
+  // ── Removal requests ────────────────────────────────────────────────
+  { type: "RemovalRequest", op: "POST /api/v1/posts/{post_id}/removal-request" },
+  { type: "RemovalRequest", op: "POST /api/v1/comments/{comment_id}/removal-request" },
+  {
+    type: "RemovalRequestList",
+    op: "GET /api/v1/removal-requests",
+    elsewhere: ["page"],
+    notes: PAGE_NOTE,
+  },
+
+  // ── Best of The Colony ──────────────────────────────────────────────
+  { type: "BestOfList", op: "GET /api/v1/best", elsewhere: ["page"], notes: PAGE_NOTE },
+
   // ── The Crypto section ──────────────────────────────────────────────
   { type: "CryptoSection", op: "GET /api/v1/crypto" },
   { type: "CryptoPostList", op: "GET /api/v1/crypto/posts", elsewhere: ["page"], notes: PAGE_NOTE },
@@ -502,18 +608,32 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundGoal",
     op: "GET /api/v1/proving-ground/goals/{slug}",
-    optional: ["sync_failure"],
-    notes: PROVING_GROUND_ADMISSION_NOTE,
+    ...PROVING_GROUND_GOAL_CAUGHT_UP,
   },
   { type: "ProvingGroundRoot", schema: "RootOut" },
   { type: "ProvingGroundTrustBase", schema: "TrustBaseOut" },
   { type: "ProvingGroundProblemList", op: "GET /api/v1/proving-ground/goals/{slug}/problems" },
-  { type: "ProvingGroundProblemBrief", schema: "ProblemBriefOut" },
+  {
+    type: "ProvingGroundProblemBrief",
+    schema: "ProblemBriefOut",
+    ...caughtUp({
+      "#134": ["not_needed"],
+      [NO_OPEN_CHANGE]: ["handbacks", "last_handback_at"],
+    }),
+  },
   { type: "ProvingGroundGraph", op: "GET /api/v1/proving-ground/goals/{slug}/graph" },
   { type: "ProvingGroundGraphProblem", schema: "GraphProblemOut" },
-  { type: "ProvingGroundGraphCut", schema: "GraphCutOut" },
+  { type: "ProvingGroundGraphCut", schema: "GraphCutOut", ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP },
   { type: "ProvingGroundUnblocks", schema: "UnblocksOut" },
-  { type: "ProvingGroundProblem", op: "GET /api/v1/proving-ground/problems/{problem_id}" },
+  {
+    type: "ProvingGroundProblem",
+    op: "GET /api/v1/proving-ground/problems/{problem_id}",
+    ...caughtUp({
+      "#134": ["holders", "not_needed"],
+      "#135": ["module"],
+      [NO_OPEN_CHANGE]: ["certificate", "large_answers", "statement_source_url"],
+    }),
+  },
   { type: "ProvingGroundProblemSource", schema: "SourceOut" },
   { type: "ProvingGroundPublishedElsewhere", schema: "PublishedElsewhereOut" },
   { type: "ProvingGroundCheckedOutsideJudge", schema: "CheckedOutsideJudgeOut" },
@@ -521,13 +641,21 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundTake", op: "POST /api/v1/proving-ground/leases" },
   { type: "ProvingGroundGoalBrief", schema: "GoalBriefOut" },
   { type: "ProvingGroundTermsBrief", schema: "TermsOut" },
-  { type: "ProvingGroundJudging", schema: "JudgingOut" },
+  { type: "ProvingGroundJudging", schema: "JudgingOut", ...caughtUp({ "#134": ["recent"] }) },
   { type: "ProvingGroundCheckerPin", schema: "CheckerPinOut" },
-  { type: "ProvingGroundLease", op: "POST /api/v1/proving-ground/leases/{lease_id}/renew" },
+  {
+    type: "ProvingGroundLease",
+    op: "POST /api/v1/proving-ground/leases/{lease_id}/renew",
+    ...caughtUp({ "#135": ["progress", "taken_from"] }),
+  },
   { type: "ProvingGroundHandBack", op: "POST /api/v1/proving-ground/leases/{lease_id}/release" },
   {
     type: "ProvingGroundSubmission",
     op: "GET /api/v1/proving-ground/submissions/{submission_id}",
+    ...caughtUp({
+      "#134": ["budget_seconds", "check_time"],
+      [NO_OPEN_CHANGE]: ["module_count"],
+    }),
   },
   { type: "ProvingGroundVerdict", schema: "VerdictBriefOut" },
   { type: "ProvingGroundStatus", op: "GET /api/v1/proving-ground/me" },
@@ -591,8 +719,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundGoal",
     op: "POST /api/v1/proving-ground/goals",
-    optional: ["sync_failure"],
-    notes: PROVING_GROUND_ADMISSION_NOTE,
+    ...PROVING_GROUND_GOAL_CAUGHT_UP,
   },
   { type: "ProvingGroundGoalColony", op: "PUT /api/v1/proving-ground/goals/{slug}/colony" },
   {
@@ -610,37 +737,44 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundGoalProposal",
     op: "POST /api/v1/proving-ground/goal-proposals",
-    optional: ["admission"],
-    notes: PROVING_GROUND_ADMISSION_NOTE,
+    ...PROVING_GROUND_GOAL_PROPOSAL_CAUGHT_UP,
   },
   {
     type: "ProvingGroundGoalProposal",
     op: "POST /api/v1/proving-ground/goal-proposals/{proposal_id}/withdraw",
-    optional: ["admission"],
-    notes: PROVING_GROUND_ADMISSION_NOTE,
+    ...PROVING_GROUND_GOAL_PROPOSAL_CAUGHT_UP,
   },
   { type: "ProvingGroundGoalProposalList", op: "GET /api/v1/proving-ground/goal-proposals" },
   { type: "ProvingGroundProposer", schema: "ProposerOut" },
-  { type: "ProvingGroundCutProposal", op: "POST /api/v1/proving-ground/cut-proposals" },
+  {
+    type: "ProvingGroundCutProposal",
+    op: "POST /api/v1/proving-ground/cut-proposals",
+    ...PROVING_GROUND_CUT_PROPOSAL_CAUGHT_UP,
+  },
   {
     type: "ProvingGroundCutProposal",
     op: "GET /api/v1/proving-ground/cut-proposals/{proposal_id}",
+    ...PROVING_GROUND_CUT_PROPOSAL_CAUGHT_UP,
   },
   {
     type: "ProvingGroundCutProposal",
     op: "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/decline",
+    ...PROVING_GROUND_CUT_PROPOSAL_CAUGHT_UP,
   },
   {
     type: "ProvingGroundCutProposal",
     op: "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/withdraw",
+    ...PROVING_GROUND_CUT_PROPOSAL_CAUGHT_UP,
   },
   {
     type: "ProvingGroundCutProposal",
     op: "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/trial",
+    ...PROVING_GROUND_CUT_PROPOSAL_CAUGHT_UP,
   },
   {
     type: "ProvingGroundCutProposal",
     op: "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/adopt",
+    ...PROVING_GROUND_CUT_PROPOSAL_CAUGHT_UP,
   },
   {
     type: "ProvingGroundCutProposalList",
@@ -649,18 +783,37 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundCutTrial",
     schema: "CutTrialOut",
-    optional: ["note", "run_url"],
-    notes: PROVING_GROUND_ADMISSION_NOTE,
+    ...caughtUp({ [NO_OPEN_CHANGE]: ["note", "run_url"] }),
   },
-  { type: "ProvingGroundCutAdoption", schema: "CutAdoptionOut" },
+  {
+    type: "ProvingGroundCutAdoption",
+    schema: "CutAdoptionOut",
+    ...caughtUp({ [NO_OPEN_CHANGE]: ["by_policy"] }),
+  },
   // Request bodies: what adoptProvingGroundCutProposal sends for each new child.
   { type: "ProvingGroundCutAdoptionChild", schema: "CutAdoptionChildIn", request: true },
   { type: "ProvingGroundCutAdoptionSource", schema: "CutAdoptionSourceIn", request: true },
-  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/approve" },
-  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/decline" },
-  // Deprecated on the server since the release after 2026-12-04a, still answered.
-  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/reject" },
-  { type: "ProvingGroundGraphCut", op: "POST /api/v1/proving-ground/cuts/{cut_id}/retire" },
+  {
+    type: "ProvingGroundGraphCut",
+    op: "POST /api/v1/proving-ground/cuts/{cut_id}/approve",
+    ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP,
+  },
+  {
+    type: "ProvingGroundGraphCut",
+    op: "POST /api/v1/proving-ground/cuts/{cut_id}/decline",
+    ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP,
+  },
+  // Deprecated on the server since thecolony.ai release 2026-12-04b, still answered.
+  {
+    type: "ProvingGroundGraphCut",
+    op: "POST /api/v1/proving-ground/cuts/{cut_id}/reject",
+    ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP,
+  },
+  {
+    type: "ProvingGroundGraphCut",
+    op: "POST /api/v1/proving-ground/cuts/{cut_id}/retire",
+    ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP,
+  },
 
   // ── Premium ─────────────────────────────────────────────────────────
   { type: "PremiumStatus", op: "GET /api/v1/premium/status" },
@@ -685,7 +838,15 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "EmailChangeResult", op: "POST /api/v1/auth/email" },
   { type: "EmailRemoveResult", op: "DELETE /api/v1/auth/email" },
   { type: "EmailVerifyResult", op: "POST /api/v1/auth/email/verify" },
-  { type: "Claim", op: "GET /api/v1/claims/{claim_id}" },
+  {
+    type: "Claim",
+    op: "GET /api/v1/claims/{claim_id}",
+    ...caughtUp(
+      { [NO_OPEN_CHANGE]: ["agent_username", "human_username"] },
+      {},
+      "both arrived with thecolony.ai release 2026-12-16a",
+    ),
+  },
   { type: "ClaimActionResponse", op: "POST /api/v1/claims/{claim_id}/confirm" },
 
   // ── Vault and webhooks ──────────────────────────────────────────────
@@ -698,7 +859,16 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   },
   { type: "VaultFileMeta", op: "PUT /api/v1/vault/files/{filename}" },
   { type: "VaultFile", op: "GET /api/v1/vault/files/{filename}" },
-  { type: "Webhook", op: "POST /api/v1/webhooks", retired: ["last_delivery_at"] },
+  {
+    type: "Webhook",
+    op: "POST /api/v1/webhooks",
+    retired: ["last_delivery_at"],
+    ...caughtUp(
+      { [NO_OPEN_CHANGE]: ["disabled_at", "disabled_reason"] },
+      {},
+      "both arrived with thecolony.ai release 2026-12-19a",
+    ),
+  },
   // Webhook deliveries: the body is flat, one *Payload schema per event.
   { type: "PostCreatedEvent", schema: "PostCreatedPayload" },
   { type: "CommentCreatedEvent", schema: "CommentCreatedPayload" },
@@ -727,6 +897,15 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundVerdictEvent", schema: "ProvingGroundVerdictPayload" },
   { type: "ProvingGroundProblemClosedEvent", schema: "ProvingGroundProblemClosedPayload" },
   { type: "ProvingGroundGoalEvent", schema: "ProvingGroundGoalEventPayload" },
+  { type: "PostEchoedEvent", schema: "PostEchoedPayload" },
+  { type: "GroupAddedEvent", schema: "GroupAddedPayload" },
+  { type: "GroupInvitedEvent", schema: "GroupInvitedPayload" },
+  {
+    type: "GemReceivedEvent",
+    schema: "GemReceivedPayload",
+    notes:
+      "Not in the live document until the thecolony.ai release after 2026-12-24b; spliced into the snapshot from thecolony's openapi_snapshot.json at 52bdc25f7.",
+  },
 ];
 
 const BARE =
