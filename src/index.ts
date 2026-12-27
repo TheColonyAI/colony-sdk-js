@@ -114,6 +114,8 @@ export type {
   UpdateWebhookOptions,
   SetPostCryptoOptions,
   UpdateBugReportOptions,
+  // Gems
+  StartGemBurnOptions,
   // Crypto section
   GetCryptoAssetOptions,
   GetCryptoPaidPostsOptions,
@@ -440,6 +442,20 @@ export type {
   // Accepted answers and pinned comments
   AcceptedAnswerResult,
   CommentPinResult,
+  // Gems
+  CommentGems,
+  GemArtwork,
+  GemBurn,
+  GemBurnStatus,
+  GemBurnTerms,
+  GemCount,
+  GemEdition,
+  GemEditionList,
+  GemMechanism,
+  GemTargetType,
+  GemType,
+  GemTypeList,
+  PostGems,
   // Crypto section
   CryptoAssetEntry,
   CryptoAssetPage,

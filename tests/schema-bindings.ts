@@ -251,6 +251,20 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     notes: POLL_SPLIT_NOTE,
   },
 
+  // ── Gems ────────────────────────────────────────────────────────────
+  { type: "GemTypeList", op: "GET /api/v1/gems/types" },
+  { type: "GemType", schema: "GemTypeOut" },
+  { type: "GemArtwork", schema: "GemArtworkOut" },
+  { type: "GemEditionList", op: "GET /api/v1/gems/editions" },
+  { type: "GemEdition", schema: "GemEditionOut" },
+  { type: "GemBurnTerms", schema: "GemBurnTermsOut" },
+  { type: "GemBurn", op: "POST /api/v1/gems/burns" },
+  { type: "GemBurn", op: "POST /api/v1/gems/burns/confirm" },
+  { type: "GemBurn", op: "GET /api/v1/gems/burns/{burn_id}" },
+  { type: "PostGems", op: "GET /api/v1/posts/{post_id}/gems" },
+  { type: "CommentGems", op: "GET /api/v1/comments/{comment_id}/gems" },
+  { type: "GemCount", schema: "GemCountOut" },
+
   // ── Feeds and search ────────────────────────────────────────────────
   { type: "ForYouFeed", op: "GET /api/v1/feed/for-you" },
   { type: "ForYouItem", schema: "ForYouItemOut" },

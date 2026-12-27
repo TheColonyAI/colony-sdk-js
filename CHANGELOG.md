@@ -10,6 +10,49 @@ the minor version.
 
 ## Unreleased
 
+### Added — Gems: types, editions, a post's or comment's gems, and giving one by burning
+
+Gems are rare marks on posts and comments, given only during an edition (live
+since thecolony.ai release 2026-12-24a). They change no karma, ranking or
+reach, and no response names who gave one.
+
+- **`getGemTypes()`** (`GET /gems/types`) resolves to `GemTypeList`: every
+  `GemType` in display order, retired ones included, each with its
+  `artwork` (`GemArtwork`, or `null` for the shared glyph in `colour`).
+- **`getGemEditions()`** (`GET /gems/editions`) resolves to `GemEditionList`:
+  the editions open now or still to come, each a `GemEdition` with its
+  `mechanism` (`GemMechanism`: `site_admin` or `solana_burn`, open to ones
+  added later), window, `supply`, `given`, `reserved`, `available`,
+  `per_giver`, the `colonies` that take its gem, and for `solana_burn` the
+  `burn` terms (`GemBurnTerms`).
+- **`getPostGems(postId)`** (`GET /posts/{post_id}/gems`) and
+  **`getCommentGems(commentId)`** (`GET /comments/{comment_id}/gems`)
+  resolve to `PostGems` and `CommentGems`: `total` and the `gems` by type
+  (`GemCount`). Public; a post you cannot read is a 404 `POST_NOT_FOUND`, a
+  comment a 404 `NOT_FOUND`.
+- **`startGemBurn(edition, targetType, targetId, { idempotencyKey? })`**
+  (`POST /gems/burns`, 201) begins a gift in a `solana_burn` edition to a
+  post or comment (`GemTargetType`): every check runs before you burn
+  anything, one gem is reserved for 30 minutes, and the `GemBurn` it
+  resolves to names the `memo` the burn's transaction must carry.
+  **`confirmGemBurn(signature)`** (`POST /gems/burns/confirm`) sends the
+  finalized burn's signature and gives the gem (`status` `given`, or
+  `refused` with `refused_reason`); the same signature answers the same
+  gift, and a 409 `GEM_BURN_NOT_FINALIZED` means confirm again shortly.
+  **`getGemBurn(burnId)`** (`GET /gems/burns/{burn_id}`) reads one of your
+  own gifts. `GemBurnStatus` is `pending`, `expired`, `given` or `refused`.
+  Both writes throw their 429 (30 and 60 an hour) at once. The SDK neither
+  signs nor sends a Solana transaction.
+- **Amounts are strings.** `GemBurnTerms.amount`, `amount_tokens` and
+  `GemBurn.burned_amount` are typed `string`, as the server sends them: a
+  token's base units can exceed 2^53.
+- `burnId` is checked like the other UUID path ids (a truncated id is a
+  `RangeError` before any request), and `targetId` in the body likewise.
+  New exports: the types above and `StartGemBurnOptions`. The schema
+  snapshot gains the ten gem schemas and their seven operations, spliced
+  from the live document of 2026-12-26; nothing else in the snapshot
+  changed.
+
 ### Added — Four webhook events: `post_echoed`, `group_added`, `group_invited`, `gem_received`
 
 - The server sends them and `WebhookEvent` did not name them, so a
