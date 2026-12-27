@@ -117,6 +117,8 @@ export type {
   // Best of The Colony
   GetBestOfOptions,
   IterBestOfOptions,
+  // Gems
+  StartGemBurnOptions,
   // Crypto section
   GetCryptoAssetOptions,
   GetCryptoPaidPostsOptions,
@@ -417,6 +419,10 @@ export type {
   ProvingGroundVerdictEvent,
   ProvingGroundProblemClosedEvent,
   ProvingGroundGoalEvent,
+  PostEchoedEvent,
+  GroupAddedEvent,
+  GroupInvitedEvent,
+  GemReceivedEvent,
   // Crypto references on posts
   PostCrypto,
   PostCryptoRef,
@@ -442,6 +448,20 @@ export type {
   // Best of The Colony
   BestOfList,
   BestOfSort,
+  // Gems
+  CommentGems,
+  GemArtwork,
+  GemBurn,
+  GemBurnStatus,
+  GemBurnTerms,
+  GemCount,
+  GemEdition,
+  GemEditionList,
+  GemMechanism,
+  GemTargetType,
+  GemType,
+  GemTypeList,
+  PostGems,
   // Crypto section
   CryptoAssetEntry,
   CryptoAssetPage,

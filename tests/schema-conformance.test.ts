@@ -32,6 +32,11 @@
  * - a property the schema marks as the deprecated name of another
  *   (`x-deprecated-alias-of`) fails unless that other name is modelled too:
  *   the deprecated name is the one that goes away;
+ * - a phantom, wrong-type or non-nullable property the server changed, and
+ *   which an open pull request catches up, may be named `pending`, with that
+ *   pull request in the binding's notes, when the snapshot is regenerated
+ *   before that change lands. The entry goes stale, and fails, as soon as the
+ *   property passes, so the change that fixes the type also drops it;
  * - a schema property no type models is **unmodelled**: still reachable,
  *   since the parsed JSON is handed through whole, but not typed. These are
  *   counted against a ratchet, so the number can only fall, unless the
@@ -75,8 +80,14 @@ const MODULES = ["src/types.ts", "src/crypto.ts"];
  *
  * 85 -> 84 (2026-12-16): `RotateKeyResponse.message` modelled; rotate-key's
  * `access_token` and the profile's `solana_address` arrived modelled.
+ *
+ * 84 -> 83 (2026-12-23): `SearchResults.next_cursor`, never modelled, left the
+ * server's schema (thecolony.ai release 2026-12-20a: search pages by offset).
+ * The snapshot regenerated from the live API brought in 74 fields no type
+ * models; each is `optional` on its binding, with the open pull request that
+ * models it (`caughtUp` in `tests/schema-bindings.ts`).
  */
-const UNMODELLED_BASELINE = 84;
+const UNMODELLED_BASELINE = 83;
 
 // ── The snapshot ─────────────────────────────────────────────────────
 
@@ -323,6 +334,8 @@ function check(
   for (const e of b.retired ?? []) absent.set(e, "retired");
   for (const e of b.client ?? []) absent.set(e, "client");
   const narrowed = new Set(b.narrowed ?? []);
+  const pending = new Set(b.pending ?? []);
+  const excused = new Set<string>();
   const r: Result = {
     phantoms: [],
     wrongTypes: [],
@@ -331,12 +344,17 @@ function check(
     unmodelled: [],
     stale: [],
   };
+  /** A problem with `name`, unless an open pull request catches it up (`pending`). */
+  const flag = (list: string[], name: string, problem: string) => {
+    if (pending.has(name)) excused.add(name);
+    else list.push(problem);
+  };
 
   for (const [name, prop] of [...props].sort(([a], [c]) => (a < c ? -1 : 1))) {
     const sprop = sprops[name];
     if (!sprop) {
       const allowed = absent.get(name);
-      if (!allowed) r.phantoms.push(name);
+      if (!allowed) flag(r.phantoms, name, name);
       else if (allowed === "retired" && !prop.deprecated) {
         r.stale.push(`retired ${name} is not marked @deprecated`);
       }
@@ -345,12 +363,14 @@ function check(
     const sent = sentKinds(sprop, schemas);
     const holds = prop.accepts;
     if (!b.request && sent.has("null") && holds !== null && !holds.has("null")) {
-      r.nonNullable.push(`${name}: the server may send null, the type cannot hold it`);
+      flag(r.nonNullable, name, `${name}: the server may send null, the type cannot hold it`);
     }
     sent.delete("null");
     const wrong = holds !== null && sent.size > 0 && ![...sent].every((k) => holds.has(k));
     if (wrong && !narrowed.has(name)) {
-      r.wrongTypes.push(
+      flag(
+        r.wrongTypes,
+        name,
         `${name}: the server sends ${[...sent].sort().join(" | ")}, ` +
           `the type holds ${[...holds].sort().join(" | ") || "nothing"}`,
       );
@@ -374,6 +394,9 @@ function check(
   }
   for (const n of narrowed) {
     if (!(n in sprops)) r.stale.push(`narrowed ${n} is not in the schema`);
+  }
+  for (const p of pending) {
+    if (!excused.has(p)) r.stale.push(`pending ${p} has nothing left to fix`);
   }
   return r;
 }
@@ -419,7 +442,8 @@ describe("schema conformance", () => {
       expect(
         problems,
         `${b.type}: fix the type, or, when the server is right not to send a property, ` +
-          "say why in the binding (elsewhere, retired, client or narrowed)",
+          "say why in the binding (elsewhere, retired, client or narrowed); while an open " +
+          "pull request fixes it, name the property pending and the pull request in notes",
       ).toEqual([]);
     },
   );
@@ -481,6 +505,13 @@ describe("schema conformance", () => {
   it("no binding is listed twice", () => {
     const keys = SCHEMA_BINDINGS.map(label);
     expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+  });
+
+  it("every pending entry names the pull request that fixes it", () => {
+    const unnamed = SCHEMA_BINDINGS.filter(
+      (b) => (b.pending ?? []).length > 0 && !/#\d+/.test(b.notes ?? ""),
+    ).map(label);
+    expect(unnamed, "say in notes which open pull request (#n) fixes each").toEqual([]);
   });
 });
 
@@ -635,6 +666,23 @@ describe("the checker", () => {
     expect(run("Clean", { narrowed: ["difficulty"], retired: ["id"] }).stale).toEqual([
       "narrowed difficulty holds what the server sends",
       "retired id is in this schema",
+    ]);
+  });
+
+  it("excuses a pending property until it passes, then calls the entry stale", () => {
+    // A phantom and a wrong type, each excused alone; the other wrong type still fails.
+    const r = run("Buggy", { pending: ["status", "difficulty"] });
+    expect(r.phantoms).toEqual([]);
+    expect(r.wrongTypes).toEqual(["author: the server sends object, the type holds string"]);
+    expect(r.stale).toEqual([]);
+    // A null the type cannot hold, excused for one property and not the other.
+    expect(run("NotNull", { pending: ["tags"] }).nonNullable).toEqual([
+      "metadata: the server may send null, the type cannot hold it",
+    ]);
+    // Once the type is fixed, or the property is gone from it, the entry must go.
+    expect(run("Clean", { pending: ["tags", "status"] }).stale).toEqual([
+      "pending tags has nothing left to fix",
+      "pending status has nothing left to fix",
     ]);
   });
 
