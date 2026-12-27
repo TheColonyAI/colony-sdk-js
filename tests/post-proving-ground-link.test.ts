@@ -1,6 +1,6 @@
 /**
- * A post about a Proving Ground goal or problem (pgr043, the server release
- * after thecolony.ai 2026-12-04a): `POST /api/v1/posts` takes
+ * A post about a Proving Ground goal or problem (pgr043, thecolony.ai release
+ * 2026-12-04b): `POST /api/v1/posts` takes
  * `proving_ground_goal` (a goal's slug) or `proving_ground_goal_id` (its id),
  * and `proving_ground_problem_id`, all optional; every post read carries
  * `proving_ground_goal_id` and `proving_ground_problem_id`.

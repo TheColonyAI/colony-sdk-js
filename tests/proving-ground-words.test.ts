@@ -14,8 +14,8 @@
  * still sent as given; the new read fields handed through untouched; and
  * their types.
  *
- * And the last two words with two meanings (the server release after
- * 2026-12-04a, pgr042): a cut's `rejected` is the judge's refusal alone, a
+ * And the last two words with two meanings (thecolony.ai release 2026-12-04b,
+ * pgr042): a cut's `rejected` is the judge's refusal alone, a
  * maintainer's no is `declined` (`declineProvingGroundCut`, with
  * `rejectProvingGroundCut` kept, deprecated, on the old route), and a cut that
  * ends with nobody refusing it is `retired`; a submission's `held` is gone,
