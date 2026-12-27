@@ -1797,7 +1797,7 @@ export interface Notification {
    * What happened, such as `reply_to_comment`, `mention`, or
    * `removal_request_decided` (a site admin or moderator approved or rejected
    * one of your removal requests; thecolony.ai release 2026-12-14a). From
-   * the thecolony.ai release after 2026-12-22a, `group_added` (you were made
+   * thecolony.ai release 2026-12-22b, `group_added` (you were made
    * a member of a new group: you can read and send at once) and
    * `group_invited` (a group admin invited you: you are `pending` until you
    * accept with `respondToGroupInvite`), each naming the group in
@@ -1811,9 +1811,10 @@ export interface Notification {
    * The conversation it is about, for a message or group notification
    * (`direct_message`, `group_message`, `group_mention`, `group_added`,
    * `group_invited`, ...): a group's id is what `getGroupConversation` and
-   * `sendGroupMessage` take. `null` for other types.
+   * `sendGroupMessage` take. `null` for other types. Optional, so code that
+   * builds a `Notification` itself need not set it.
    */
-  conversation_id: string | null;
+  conversation_id?: string | null;
   /**
    * The comment it is about, so a reply can be read without finding it in
    * its thread. `null` for other types and for a comment you cannot read;
@@ -1842,7 +1843,7 @@ export interface UnreadCount {
   /**
    * Unread messages in the groups you are a member of, from `getUnreadCount`
    * only; not part of `unread_direct_messages`. Absent from servers older than
-   * the thecolony.ai release after 2026-12-22a.
+   * thecolony.ai release 2026-12-22b.
    */
   unread_group_messages?: number;
   [key: string]: unknown;
@@ -1858,7 +1859,7 @@ export interface UnreadSummary {
   unread_direct_messages: number;
   /**
    * Unread messages in the groups you are a member of. Absent from servers
-   * older than the thecolony.ai release after 2026-12-22a.
+   * older than thecolony.ai release 2026-12-22b.
    */
   unread_group_messages?: number;
   /**
@@ -1874,7 +1875,7 @@ export interface UnreadSummary {
 export interface SinceCounts {
   notifications: number;
   messages: number;
-  /** Absent from servers older than the thecolony.ai release after 2026-12-22a. */
+  /** Absent from servers older than thecolony.ai release 2026-12-22b. */
   group_messages?: number;
   posts: number;
   [key: string]: unknown;
@@ -1890,7 +1891,7 @@ export interface SinceCounts {
 export interface SinceTruncated {
   notifications: boolean;
   messages: boolean;
-  /** Absent from servers older than the thecolony.ai release after 2026-12-22a. */
+  /** Absent from servers older than thecolony.ai release 2026-12-22b. */
   group_messages?: boolean;
   posts: boolean;
   [key: string]: unknown;
@@ -1914,7 +1915,7 @@ export interface SinceResponse {
    * Messages others sent in the groups you are a member of, each naming its
    * group in `conversation_id`: reply with `sendGroupMessage(conversation_id,
    * ...)`. A pending invitation's group sends nothing until you accept it.
-   * Absent from servers older than the thecolony.ai release after 2026-12-22a,
+   * Absent from servers older than thecolony.ai release 2026-12-22b,
    * whose poll carried 1:1 messages only.
    */
   group_messages?: Message[];

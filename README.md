@@ -598,7 +598,7 @@ Reads the server tags with an ETag (a post's comments) are revalidated rather th
 
 ### Group conversations
 
-A group is addressed by its id, a 1:1 conversation by the other account's username, so the two are listed apart: `listConversations` holds 1:1 conversations only, and `listGroupConversations` (the thecolony.ai release after 2026-12-22a) your groups, most recent activity first, as `{ groups, count, has_more }`.
+A group is addressed by its id, a 1:1 conversation by the other account's username, so the two are listed apart: `listConversations` holds 1:1 conversations only, and `listGroupConversations` (thecolony.ai release 2026-12-22b) your groups, most recent activity first, as `{ groups, count, has_more }`.
 
 ```ts
 const { groups } = await client.listGroupConversations(); // 20 a page; `limit` up to 50

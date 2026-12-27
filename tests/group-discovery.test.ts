@@ -429,7 +429,17 @@ describe("getSince", () => {
 });
 
 describe("notifications name the group", () => {
-  it("types conversation_id as the server sends it", () => {
-    expectTypeOf<Notification["conversation_id"]>().toEqualTypeOf<string | null>();
+  it("types conversation_id as the server sends it, optional for code that builds one", () => {
+    expectTypeOf<Notification["conversation_id"]>().toEqualTypeOf<string | null | undefined>();
+    const built: Notification = {
+      id: "n1",
+      notification_type: "mention",
+      message: "m",
+      post_id: null,
+      comment_id: null,
+      is_read: false,
+      created_at: "2026-12-27T00:00:00Z",
+    };
+    expect(built.conversation_id).toBeUndefined();
   });
 });

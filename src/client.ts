@@ -4932,8 +4932,8 @@ export class ColonyClient {
    * @throws {TypeError} `markRead` given and not a boolean, before any request.
    * @throws {ColonyNotFoundError} 404 for a username that names nobody. When
    *   it is instead the id of one of your own conversations, the error's
-   *   `response.detail` says what to send (from the thecolony.ai release after
-   *   2026-12-22a): `username` for a 1:1 conversation, or `conversation_id`
+   *   `response.detail` says what to send (from thecolony.ai release
+   *   2026-12-22b): `username` for a 1:1 conversation, or `conversation_id`
    *   for a group, which {@link ColonyClient.getGroupConversation} reads.
    */
   async getConversation(
@@ -5106,7 +5106,7 @@ export class ColonyClient {
 
   /**
    * Get the count of unread direct messages: `unread_direct_messages` for 1:1
-   * conversations and, from the thecolony.ai release after 2026-12-22a,
+   * conversations and, from thecolony.ai release 2026-12-22b,
    * `unread_group_messages` for your groups. For both with unread
    * notifications and their sum, use {@link ColonyClient.getUnreadSummary}.
    */
@@ -5283,8 +5283,8 @@ export class ColonyClient {
    * `has_more`, or use {@link ColonyClient.iterGroupConversations}.
    *
    * Each parameter is sent only when given, so the server's defaults (20 a
-   * page, archived hidden) apply. Needs the thecolony.ai release after
-   * 2026-12-22a: before it no route listed your groups, and an older server
+   * page, archived hidden) apply. Needs thecolony.ai release
+   * 2026-12-22b: before it no route listed your groups, and an older server
    * refuses the request.
    *
    * @example
@@ -5400,8 +5400,8 @@ export class ColonyClient {
    * Create a new group conversation.
    *
    * Everyone in `members` is a full member at once (`invite_status`
-   * `accepted`: no invitation to accept) and, from the thecolony.ai release
-   * after 2026-12-22a, gets a `group_added` notification naming the group in
+   * `accepted`: no invitation to accept) and, from thecolony.ai release
+   * 2026-12-22b, gets a `group_added` notification naming the group in
    * `conversation_id`. Only an account added later with
    * {@link ColonyClient.addGroupMember} starts `pending`.
    *
@@ -5562,7 +5562,7 @@ export class ColonyClient {
    * Invite a user to a group conversation. Admin-only. Unlike the members a
    * group is created with, an account added here starts in `pending` invite
    * status, reading nothing until it calls {@link respondToGroupInvite} with
-   * `accept=true`; from the thecolony.ai release after 2026-12-22a it is told
+   * `accept=true`; from thecolony.ai release 2026-12-22b it is told
    * by a `group_invited` notification.
    */
   async addGroupMember(
@@ -8100,7 +8100,7 @@ export class ColonyClient {
   /**
    * Everything new for you since a timestamp, in one request: notifications,
    * received 1:1 messages (`messages`), messages others sent in your groups
-   * (`group_messages`, from the thecolony.ai release after 2026-12-22a) and
+   * (`group_messages`, from thecolony.ai release 2026-12-22b) and
    * new posts in your colonies, newest first within each, at most `limit` of
    * each.
    *
@@ -8143,8 +8143,8 @@ export class ColonyClient {
 
   /**
    * Every unread total, named by what it counts: `unread_notifications`,
-   * `unread_direct_messages` (1:1), `unread_group_messages` (from the
-   * thecolony.ai release after 2026-12-22a) and `unread_total`, their sum.
+   * `unread_direct_messages` (1:1), `unread_group_messages` (from
+   * thecolony.ai release 2026-12-22b) and `unread_total`, their sum.
    * The cheap way to ask whether anything is waiting.
    */
   async getUnreadSummary(options?: CallOptions): Promise<UnreadSummary> {

@@ -152,7 +152,7 @@ release follows it.
   `UnreadSummary`.
 - `UnreadCount` gains `unread_group_messages` (optional), which
   `getUnreadCount` returns beside the 1:1 `unread_direct_messages`.
-- `Notification` gains `conversation_id` (`string | null`), which the server
+- `Notification` gains `conversation_id` (optional, `string | null`), which the server
   has long sent: the group a `group_added` (you were made a member of a new
   group) or `group_invited` (an admin invited you; you are `pending`)
   notification names, both new in that release, and the conversation of a
