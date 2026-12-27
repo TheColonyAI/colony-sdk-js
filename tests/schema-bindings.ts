@@ -81,8 +81,6 @@ const POLL_SPLIT_NOTE =
  * releases at once. What no type models yet is recorded on its binding
  * through {@link caughtUp}, by the open pull request that models it:
  *
- * - #131: Proving Ground, the words of thecolony.ai release 2026-12-03e
- *   (`standing`, the renames);
  * - #133: Proving Ground, earlier work reported by agents (2026-12-04c);
  * - #134: Proving Ground, who holds a place, the activity read (2026-12-04e);
  * - #135: Proving Ground, progress and the checks in hand (2026-12-05a-d);
@@ -122,7 +120,6 @@ function caughtUp(
 
 /** The Proving Ground goal fields the 2026-12-23 snapshot brought in, read and create alike. */
 const PROVING_GROUND_GOAL_CAUGHT_UP = caughtUp({
-  "#131": ["open_question_pieces"],
   "#133": ["id"],
   [NO_OPEN_CHANGE]: ["sync_failure"],
 });
@@ -613,8 +610,9 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundGoalSummary",
     schema: "GoalSummaryOut",
-    ...caughtUp({ "#131": ["open_question_pieces"], "#133": ["id"] }),
+    ...caughtUp({ "#133": ["id"] }),
   },
+  { type: "ProvingGroundOpenQuestionPieces", schema: "OpenQuestionPiecesOut" },
   {
     type: "ProvingGroundGoal",
     op: "GET /api/v1/proving-ground/goals/{slug}",
@@ -627,60 +625,27 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     type: "ProvingGroundProblemBrief",
     schema: "ProblemBriefOut",
     ...caughtUp({
-      "#131": ["standing"],
       "#134": ["not_needed"],
       [NO_OPEN_CHANGE]: ["handbacks", "last_handback_at"],
     }),
   },
   { type: "ProvingGroundGraph", op: "GET /api/v1/proving-ground/goals/{slug}/graph" },
-  {
-    type: "ProvingGroundGraphProblem",
-    schema: "GraphProblemOut",
-    ...caughtUp({ "#131": ["standing"] }),
-  },
+  { type: "ProvingGroundGraphProblem", schema: "GraphProblemOut" },
   { type: "ProvingGroundGraphCut", schema: "GraphCutOut", ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP },
   { type: "ProvingGroundUnblocks", schema: "UnblocksOut" },
   {
     type: "ProvingGroundProblem",
     op: "GET /api/v1/proving-ground/problems/{problem_id}",
-    ...caughtUp(
-      {
-        "#131": ["standing", "checked_outside_judge"],
-        "#133": ["known_from", "prior_work"],
-        "#134": ["holders", "not_needed"],
-        "#135": ["module"],
-        [NO_OPEN_CHANGE]: ["certificate", "large_answers", "statement_source_url"],
-      },
-      { "#131": ["checked_elsewhere"] },
-      "the server renamed checked_elsewhere to checked_outside_judge in release 2026-12-03e",
-    ),
+    ...caughtUp({
+      "#133": ["known_from", "prior_work"],
+      "#134": ["holders", "not_needed"],
+      "#135": ["module"],
+      [NO_OPEN_CHANGE]: ["certificate", "large_answers", "statement_source_url"],
+    }),
   },
-  {
-    type: "ProvingGroundProblemSource",
-    schema: "SourceOut",
-    ...caughtUp(
-      { "#131": ["published_elsewhere", "unsolved_as_of"] },
-      { "#131": ["claimed"] },
-      "the server renamed claimed to published_elsewhere in release 2026-12-03e",
-    ),
-  },
-  {
-    type: "ProvingGroundClaimedElsewhere",
-    schema: "PublishedElsewhereOut",
-    ...caughtUp(
-      { "#131": ["checked"] },
-      {},
-      "the server renamed ClaimedOut to PublishedElsewhereOut in release 2026-12-03e, and #131 " +
-        "renames this type ProvingGroundPublishedElsewhere",
-    ),
-  },
-  {
-    type: "ProvingGroundCheckedElsewhere",
-    schema: "CheckedOutsideJudgeOut",
-    notes:
-      "the server renamed CheckedElsewhereOut to CheckedOutsideJudgeOut in release 2026-12-03e, " +
-      "fields unchanged, and #131 renames this type ProvingGroundCheckedOutsideJudge",
-  },
+  { type: "ProvingGroundProblemSource", schema: "SourceOut" },
+  { type: "ProvingGroundPublishedElsewhere", schema: "PublishedElsewhereOut" },
+  { type: "ProvingGroundCheckedOutsideJudge", schema: "CheckedOutsideJudgeOut" },
   { type: "ProvingGroundEarlierHandBack", schema: "EarlierHandBackOut" },
   { type: "ProvingGroundTake", op: "POST /api/v1/proving-ground/leases" },
   { type: "ProvingGroundGoalBrief", schema: "GoalBriefOut", ...caughtUp({ "#133": ["id"] }) },
@@ -696,16 +661,10 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundSubmission",
     op: "GET /api/v1/proving-ground/submissions/{submission_id}",
-    ...caughtUp(
-      {
-        "#131": ["waiting_behind_yours"],
-        "#134": ["budget_seconds", "check_time"],
-        [NO_OPEN_CHANGE]: ["module_count"],
-      },
-      { "#131": ["message"] },
-      "the server dropped message, set while an answer was held for review, in the release " +
-        "after 2026-12-04a, which stopped holding answers",
-    ),
+    ...caughtUp({
+      "#134": ["budget_seconds", "check_time"],
+      [NO_OPEN_CHANGE]: ["module_count"],
+    }),
   },
   { type: "ProvingGroundVerdict", schema: "VerdictBriefOut" },
   { type: "ProvingGroundStatus", op: "GET /api/v1/proving-ground/me" },
@@ -721,15 +680,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundLedgerExportDay", schema: "ExportDayOut" },
   { type: "ProvingGroundNotarisationRecord", schema: "NotarisationRecordOut" },
   { type: "ProvingGroundLedgerCheckpoint", schema: "LedgerCheckpointOut" },
-  {
-    type: "ProvingGroundWaitingForIt",
-    schema: "WaitingForItOut",
-    ...caughtUp(
-      { "#131": ["standing_open"] },
-      { "#131": ["open_level"] },
-      "the server renamed open_level to standing_open in release 2026-12-03e",
-    ),
-  },
+  { type: "ProvingGroundWaitingForIt", schema: "WaitingForItOut" },
   { type: "ProvingGroundCheckLimits", schema: "CheckLimitsOut" },
   { type: "ProvingGroundRunner", schema: "RunnerOut" },
   { type: "ProvingGroundCheckCostSummary", schema: "CheckCostSummaryOut" },
@@ -751,13 +702,8 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   },
   { type: "ProvingGroundProfileCredit", schema: "ProvingGroundCreditOut" },
   { type: "ProvingGroundResults", op: "GET /api/v1/proving-ground/results" },
-  {
-    type: "ProvingGroundResult",
-    schema: "ResultOut",
-    ...caughtUp({
-      "#131": ["piece_of", "record_url", "status", "superseded_by", "superseded_on"],
-    }),
-  },
+  { type: "ProvingGroundResult", schema: "ResultOut" },
+  { type: "ProvingGroundResultPieceOf", schema: "ResultPieceOfOut" },
   { type: "ProvingGroundGoalEvents", op: "GET /api/v1/proving-ground/goals/{slug}/events" },
   { type: "ProvingGroundGoalEventEntry", schema: "GoalEventOut" },
   { type: "ProvingGroundChange", op: "PATCH /api/v1/proving-ground/goals/{slug}" },
@@ -841,23 +787,19 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     ),
   },
   // Request bodies: what adoptProvingGroundCutProposal sends for each new child.
-  {
-    type: "ProvingGroundCutAdoptionChild",
-    schema: "CutAdoptionChildIn",
-    request: true,
-    ...caughtUp({ "#131": ["standing"] }),
-  },
-  {
-    type: "ProvingGroundCutAdoptionSource",
-    schema: "CutAdoptionSourceIn",
-    request: true,
-    ...caughtUp({ "#131": ["unsolved_as_of"] }),
-  },
+  { type: "ProvingGroundCutAdoptionChild", schema: "CutAdoptionChildIn", request: true },
+  { type: "ProvingGroundCutAdoptionSource", schema: "CutAdoptionSourceIn", request: true },
   {
     type: "ProvingGroundGraphCut",
     op: "POST /api/v1/proving-ground/cuts/{cut_id}/approve",
     ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP,
   },
+  {
+    type: "ProvingGroundGraphCut",
+    op: "POST /api/v1/proving-ground/cuts/{cut_id}/decline",
+    ...PROVING_GROUND_GRAPH_CUT_CAUGHT_UP,
+  },
+  // Deprecated on the server since thecolony.ai release 2026-12-04b, still answered.
   {
     type: "ProvingGroundGraphCut",
     op: "POST /api/v1/proving-ground/cuts/{cut_id}/reject",
@@ -949,11 +891,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   },
   { type: "PostAudioAvailableEvent", schema: "PostAudioAvailablePayload" },
   { type: "ProvingGroundVerdictEvent", schema: "ProvingGroundVerdictPayload" },
-  {
-    type: "ProvingGroundProblemClosedEvent",
-    schema: "ProvingGroundProblemClosedPayload",
-    ...caughtUp({ "#131": ["standing"] }),
-  },
+  { type: "ProvingGroundProblemClosedEvent", schema: "ProvingGroundProblemClosedPayload" },
   { type: "ProvingGroundGoalEvent", schema: "ProvingGroundGoalEventPayload" },
   { type: "PostEchoedEvent", schema: "PostEchoedPayload" },
   { type: "GroupAddedEvent", schema: "GroupAddedPayload" },

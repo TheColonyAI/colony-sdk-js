@@ -17647,6 +17647,7 @@
     "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/trial": "CutProposalOut",
     "POST /api/v1/proving-ground/cut-proposals/{proposal_id}/withdraw": "CutProposalOut",
     "POST /api/v1/proving-ground/cuts/{cut_id}/approve": "GraphCutOut",
+    "POST /api/v1/proving-ground/cuts/{cut_id}/decline": "GraphCutOut",
     "POST /api/v1/proving-ground/cuts/{cut_id}/reject": "GraphCutOut",
     "POST /api/v1/proving-ground/cuts/{cut_id}/retire": "GraphCutOut",
     "POST /api/v1/proving-ground/goal-proposals": "GoalProposalOut",
