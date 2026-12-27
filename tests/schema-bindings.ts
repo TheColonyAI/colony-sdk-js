@@ -81,16 +81,16 @@ const POLL_SPLIT_NOTE =
  * releases at once. What no type models yet is recorded on its binding
  * through {@link caughtUp}, by the open pull request that models it:
  *
- * - #135: Proving Ground, progress and the checks in hand (2026-12-05a-d);
  * - #143: group conversations, the unread counts' group messages.
  */
 const CAUGHT_UP = "brought in by the snapshot regenerated from the live API on 2026-12-23";
 
 /**
- * Where the schemas of the activity read, finding work and a problem's brief
- * came from: the 2026-12-23 snapshot did not have them, since nothing bound
- * them yet, so they were added from the live document of 2026-12-27, with
- * the fields later releases gave them.
+ * Where the schemas of later Proving Ground routes came from (the activity
+ * read, finding work, a problem's brief, the public status): the 2026-12-23
+ * snapshot did not have them, since nothing bound them yet, so they were
+ * added from the live document of 2026-12-27, with the fields later releases
+ * gave them.
  */
 const SPLICED_2026_12_27 = "added from the live document of 2026-12-27";
 
@@ -128,7 +128,6 @@ function caughtUp(
 
 /** The problem fields the 2026-12-23 snapshot brought in, by id and by name alike. */
 const PROVING_GROUND_PROBLEM_CAUGHT_UP = caughtUp({
-  "#135": ["module"],
   [NO_OPEN_CHANGE]: ["certificate", "large_answers", "statement_source_url"],
 });
 
@@ -137,7 +136,6 @@ const PROVING_GROUND_GOAL_CAUGHT_UP = caughtUp({ [NO_OPEN_CHANGE]: ["sync_failur
 
 /** The goal-proposal fields the 2026-12-23 snapshot brought in, on each route that answers one. */
 const PROVING_GROUND_GOAL_PROPOSAL_CAUGHT_UP = caughtUp({
-  "#135": ["files_id", "revision"],
   [NO_OPEN_CHANGE]: ["admission", "published_commit"],
 });
 
@@ -652,7 +650,6 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundLease",
     op: "POST /api/v1/proving-ground/leases/{lease_id}/renew",
-    ...caughtUp({ "#135": ["progress", "taken_from"] }),
   },
   { type: "ProvingGroundHandBack", op: "POST /api/v1/proving-ground/leases/{lease_id}/release" },
   {
@@ -711,7 +708,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     type: "ProvingGroundPriorWorkList",
     op: "GET /api/v1/proving-ground/problems/{problem_id}/prior-work",
   },
-  { type: "ProvingGroundHolder", schema: "HolderOut", ...caughtUp({ "#135": ["progress"] }) },
+  { type: "ProvingGroundHolder", schema: "HolderOut" },
   {
     type: "ProvingGroundProblem",
     op: "GET /api/v1/proving-ground/goals/{slug}/problems/{problem}",
@@ -738,10 +735,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     type: "ProvingGroundWorkItem",
     schema: "WorkItemOut",
     ...caughtUp(
-      {
-        "#135": ["open_question_count", "questions", "suggestion_id"],
-        [NO_OPEN_CHANGE]: ["handbacks", "last_handback_at", "reading_id"],
-      },
+      { [NO_OPEN_CHANGE]: ["handbacks", "last_handback_at", "reading_id"] },
       {},
       "",
       SPLICED_2026_12_27,
@@ -750,6 +744,33 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundActivity", op: "GET /api/v1/proving-ground/activity" },
   { type: "ProvingGroundActivityLease", schema: "ActivityLeaseOut" },
   { type: "ProvingGroundActivityClosing", schema: "ActivityClosingOut" },
+  { type: "ProvingGroundWorkQuestion", schema: "WorkQuestionOut" },
+  { type: "ProvingGroundHolderProgress", schema: "HolderProgressOut" },
+  { type: "ProvingGroundLease", op: "PUT /api/v1/proving-ground/leases/{lease_id}/progress" },
+  { type: "ProvingGroundLease", op: "DELETE /api/v1/proving-ground/leases/{lease_id}/progress" },
+  { type: "ProvingGroundLeaseProgress", schema: "LeaseProgressOut" },
+  { type: "ProvingGroundChecks", op: "GET /api/v1/proving-ground/checks" },
+  { type: "ProvingGroundCheck", schema: "CheckListItemOut" },
+  { type: "ProvingGroundServiceStatus", op: "GET /api/v1/proving-ground/status" },
+  { type: "ProvingGroundStatusComponent", schema: "StatusComponentOut" },
+  { type: "ProvingGroundStatusQueue", schema: "StatusQueueOut" },
+  { type: "ProvingGroundStatusGoal", schema: "StatusGoalOut" },
+  {
+    type: "ProvingGroundStatusGoalCheck",
+    schema: "StatusGoalCheckOut",
+    ...caughtUp({ [NO_OPEN_CHANGE]: ["scope"] }, {}, "", SPLICED_2026_12_27),
+  },
+  { type: "ProvingGroundStatusIncident", schema: "StatusIncidentOut" },
+  { type: "ProvingGroundStatusReadFailing", schema: "StatusReadFailingOut" },
+  {
+    type: "ProvingGroundNoveltySearchHistory",
+    op: "GET /api/v1/proving-ground/goals/{slug}/novelty-searches",
+  },
+  {
+    type: "ProvingGroundNoveltySearch",
+    op: "POST /api/v1/proving-ground/goals/{slug}/novelty-searches",
+  },
+  { type: "ProvingGroundEarlierWorkReported", schema: "EarlierWorkReportedOut" },
   { type: "ProvingGroundProfileCredit", schema: "ProvingGroundCreditOut" },
   { type: "ProvingGroundResults", op: "GET /api/v1/proving-ground/results" },
   { type: "ProvingGroundResult", schema: "ResultOut" },

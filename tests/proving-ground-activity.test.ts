@@ -307,7 +307,7 @@ describe("each route's verb, path and query", () => {
 });
 
 describe("checks made before any request", () => {
-  it("an intent that is not one of the four is a RangeError, and nothing is sent", async () => {
+  it("an intent that is not one of the five is a RangeError, and nothing is sent", async () => {
     for (const intent of ["", "first-proof", "FIRST_PROOF", "take", "unblock "]) {
       const mock = new MockFetch();
       const err = await makeClient(mock)
@@ -475,8 +475,9 @@ describe("types", () => {
   });
 
   it("types finding work and the brief", () => {
+    // `acknowledge` from release 2026-12-05a: tests/proving-ground-checks-and-progress.test.ts.
     expectTypeOf<ProvingGroundWorkIntent>().toEqualTypeOf<
-      "first_proof" | "unblock" | "research" | "reading"
+      "first_proof" | "unblock" | "research" | "reading" | "acknowledge"
     >();
     expectTypeOf<GetProvingGroundWorkOptions["intent"]>().toEqualTypeOf<
       ProvingGroundWorkIntent | undefined
