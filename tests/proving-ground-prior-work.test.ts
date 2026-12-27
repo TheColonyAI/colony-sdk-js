@@ -416,6 +416,30 @@ describe("the writes' rate limits are thrown at once, not waited out", () => {
     expect((err as ColonyRateLimitError).code).toBe("PROVING_GROUND_PRIOR_WORK_LIMIT");
     expect(mock.calls).toHaveLength(2);
   });
+
+  it("past ten an hour is the route's own RATE_LIMIT_PROVING_GROUND_PRIOR_WORK, thrown at once", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(
+      {
+        detail: {
+          message: "Rate limit exceeded.",
+          code: "RATE_LIMIT_PROVING_GROUND_PRIOR_WORK",
+          retry_after: 1200,
+          limit: 10,
+          window_seconds: 3600,
+        },
+      },
+      429,
+      { "Retry-After": "1200" },
+    );
+    const err = await makeClient(mock, 2)
+      .reportProvingGroundPriorWork(PROBLEM_ID, REPORT_OPTIONS)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ColonyRateLimitError);
+    expect((err as ColonyRateLimitError).code).toBe("RATE_LIMIT_PROVING_GROUND_PRIOR_WORK");
+    expect((err as ColonyRateLimitError).retryAfter).toBe(1200);
+    expect(mock.calls).toHaveLength(2);
+  });
 });
 
 describe("a problem's read lists its earlier work", () => {
