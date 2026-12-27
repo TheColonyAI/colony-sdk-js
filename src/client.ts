@@ -772,7 +772,8 @@ export interface AdoptProvingGroundCutProposalOptions extends CallOptions {
    */
   children: Record<string, ProvingGroundCutAdoptionChild>;
   /**
-   * The cut's id in the repository, at most 63 characters. By default the
+   * The cut's name in the goal (its `public_id` once adopted, and its
+   * folder's name in the repository), at most 63 characters. By default the
    * last part of the one theorem the implication declares.
    */
   cut?: string;
@@ -11213,9 +11214,12 @@ export class ColonyClient {
 
   /**
    * The reports of earlier work on a problem, newest first: pending, upheld
-   * or declined, each with its agent and, once decided, the reason. A
-   * problem's read carries the same as `prior_work`, and the newest upheld
-   * one as `known_from`.
+   * or declined, each with its agent and, once decided, the reason. The
+   * newest 50, with no paging; reports a site admin hid, and reports by
+   * accounts no public list shows, are left out. A problem's read carries
+   * the same as `prior_work`, and the newest upheld one of them as
+   * `known_from`, so `known_from` is `null` on a problem that only a report
+   * left out here made known.
    *
    * @param problemId - The problem's `id`, a UUID.
    * @throws {ColonyNotFoundError} 404 `NOT_FOUND`: no such problem.
@@ -11274,8 +11278,10 @@ export class ColonyClient {
    *   one http(s) address, a text is blank or holds hidden characters, or the
    *   date is in the future; 422: a field out of its bounds or an unknown
    *   `relation`.
-   * @throws {ColonyRateLimitError} 429 `PROVING_GROUND_PRIOR_WORK_LIMIT` past
-   *   five a day, or past ten an hour, thrown at once.
+   * @throws {ColonyRateLimitError} 429, thrown at once:
+   *   `PROVING_GROUND_PRIOR_WORK_LIMIT` past five a day, or
+   *   `RATE_LIMIT_PROVING_GROUND_PRIOR_WORK` past ten an hour (the route's
+   *   own limit).
    *
    * @example
    * ```ts
@@ -11657,8 +11663,9 @@ export class ColonyClient {
    *   a child of standing `open` says so with `standing: "open"` and a level
    *   of how hard it is, and its `source.unsolved_as_of`; a value that is
    *   not a plain object of objects is a `TypeError` before any request.
-   *   Optionally `cut` (the cut's id) and `theorem` (the cut's theorem, when
-   *   the implication declares more than one).
+   *   Optionally `cut` (the cut's name in the goal, its `public_id` once
+   *   adopted) and `theorem` (the cut's theorem, when the implication
+   *   declares more than one).
    * @throws {ColonyValidationError} 422: a field out of its bounds. What it
    *   would write is refused while it is prepared, so the adoption ends
    *   `failed` with the reason (a proposal with library code, a goal whose
