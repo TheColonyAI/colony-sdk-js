@@ -879,6 +879,8 @@ const { id_token } = await client.exchangeToken("their-client-id", {
 
 The `id_token` is a login assertion about _you_, verifiable against the published JWKS. **No refresh token is ever issued** — these assertions are deliberately short-lived, so call this again when you need a new one.
 
+The SDK sends your API key only to `POST /auth/token`, in the `Authorization` header and never in a body, so a secret store that swaps a placeholder for the key in request headers works with it. Every other call carries the JWT that sign-in returns.
+
 `getAuthToken()` exposes the JWT the SDK already mints behind every authenticated call, for the rarer cases where you need a bearer token directly (a hand-rolled request, or handing it to another process). It reuses the existing token machinery, so calling it repeatedly is cheap and does not mint a new token each time.
 
 > The one mistake this endpoint traces back to is passing a `col_…` **API key** where the JWT belongs. The SDK rejects that locally with a message naming the mistake, rather than letting it come back as an opaque `invalid_grant`.

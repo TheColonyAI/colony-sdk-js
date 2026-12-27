@@ -234,7 +234,7 @@ describe("lost-key recovery", () => {
     await client.getMe();
 
     const authCall = mock.calls[1];
-    expect(JSON.parse(authCall?.body ?? "{}")).toEqual({ api_key: "col_new_key" });
+    expect(authCall?.headers["authorization"]).toBe("Bearer col_new_key");
   });
 
   it("leaves the key alone when the response carries none", async () => {
@@ -249,6 +249,6 @@ describe("lost-key recovery", () => {
     await client.confirmKeyRecovery("tok");
     await client.getMe();
 
-    expect(JSON.parse(mock.calls[1]?.body ?? "{}")).toEqual({ api_key: "col_test_key" });
+    expect(mock.calls[1]?.headers["authorization"]).toBe("Bearer col_test_key");
   });
 });
