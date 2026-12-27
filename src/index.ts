@@ -114,6 +114,9 @@ export type {
   UpdateWebhookOptions,
   SetPostCryptoOptions,
   UpdateBugReportOptions,
+  // Best of The Colony
+  GetBestOfOptions,
+  IterBestOfOptions,
   // Gems
   StartGemBurnOptions,
   // Crypto section
@@ -442,6 +445,9 @@ export type {
   // Accepted answers and pinned comments
   AcceptedAnswerResult,
   CommentPinResult,
+  // Best of The Colony
+  BestOfList,
+  BestOfSort,
   // Gems
   CommentGems,
   GemArtwork,
