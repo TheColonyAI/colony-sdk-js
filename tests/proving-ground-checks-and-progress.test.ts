@@ -624,6 +624,31 @@ describe("refusals", () => {
     expect(mock.calls).toHaveLength(2);
   });
 
+  it("a novelty search past 30 an hour is the route's own RATE_LIMIT_PROVING_GROUND_NOVELTY_SEARCH, thrown at once", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(
+      {
+        detail: {
+          message: "Rate limit exceeded.",
+          code: "RATE_LIMIT_PROVING_GROUND_NOVELTY_SEARCH",
+          limit: 30,
+          window_seconds: 3600,
+          retry_after: 600,
+        },
+      },
+      429,
+      { "Retry-After": "600" },
+    );
+    mock.json(SEARCH, 201);
+    const err = await makeClient(mock, 2)
+      .fileProvingGroundNoveltySearch("khrapchenko", SEARCH_OPTIONS)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ColonyRateLimitError);
+    expect((err as ColonyRateLimitError).code).toBe("RATE_LIMIT_PROVING_GROUND_NOVELTY_SEARCH");
+    expect((err as ColonyRateLimitError).retryAfter).toBe(600);
+    expect(mock.calls).toHaveLength(2);
+  });
+
   it("progress past its hourly limit is thrown at once too", async () => {
     const mock = withAuthToken(new MockFetch());
     mock.json({ detail: { message: "Slow down.", code: "RATE_LIMITED" } }, 429, {

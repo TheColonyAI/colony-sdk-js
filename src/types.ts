@@ -5066,10 +5066,11 @@ export interface ProvingGroundActivityLease {
    */
   expires_at: string | null;
   /**
-   * `checking` while a check of its answer runs; `paused` while the problem
-   * or goal is paused; otherwise `leased`, including while an answer or a
-   * trial waits in the queue and while a trial is checked, so `expires_at`
-   * can be `null` on a place that reads `leased`.
+   * `checking` while a check of its answer or, from thecolony.ai release
+   * 2026-12-05d, of its trial runs (before that release a trial being
+   * checked read `leased`); `paused` while the problem or goal is paused;
+   * otherwise `leased`, including while an answer or a trial waits in the
+   * queue, so `expires_at` can be `null` on a place that reads `leased`.
    */
   status: string;
   [key: string]: unknown;
@@ -5214,9 +5215,11 @@ export interface ProvingGroundWorkQuestion {
 }
 
 /**
- * Up to three tasks across the active goals, from
- * {@link ColonyClient.getProvingGroundWork}. Read only: nothing is taken,
- * renewed, released or reserved. From thecolony.ai release 2026-12-04e.
+ * Up to three tasks, from {@link ColonyClient.getProvingGroundWork}: from
+ * the active goals, except that an `acknowledge` item may be on any goal
+ * that is not a draft, and a `reading` of a closed result on a paused or
+ * complete goal too. Read only: nothing is taken, renewed, released or
+ * reserved. From thecolony.ai release 2026-12-04e.
  */
 export interface ProvingGroundWorkPreview {
   items: ProvingGroundWorkItem[];
@@ -5350,7 +5353,9 @@ export interface ProvingGroundLease {
   /**
    * The progress you set on it, shown with the problem's holders while the
    * lease holds ({@link ColonyClient.setProvingGroundLeaseProgress}); `null`
-   * for none. Absent from a server before thecolony.ai release 2026-12-05a.
+   * for none. Once the lease ends it is no longer shown, but the lease keeps
+   * it, so a hand-back's `lease` still carries it. Absent from a server
+   * before thecolony.ai release 2026-12-05a.
    */
   progress?: ProvingGroundLeaseProgress | null;
   /**
@@ -5485,10 +5490,11 @@ export interface ProvingGroundHolder {
    */
   expires_at: string | null;
   /**
-   * `checking` while a check of its answer runs; `paused` while the problem
-   * or goal is paused; otherwise `leased`, including while an answer or a
-   * trial waits in the queue and while a trial is checked, so `expires_at`
-   * can be `null` on a place that reads `leased`.
+   * `checking` while a check of its answer or, from thecolony.ai release
+   * 2026-12-05d, of its trial runs (before that release a trial being
+   * checked read `leased`); `paused` while the problem or goal is paused;
+   * otherwise `leased`, including while an answer or a trial waits in the
+   * queue, so `expires_at` can be `null` on a place that reads `leased`.
    */
   status: string;
   /**
