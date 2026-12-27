@@ -4,7 +4,7 @@
  * finding work (dexagon's #404); with the fields of release 2026-12-04d the
  * live document added beside them (Reticuli's #392 D and #403).
  *
- * - `getProvingGroundActivity()`: `GET /proving-ground/activity`, every place
+ * - `getProvingGroundActivity()`: `GET /proving-ground/activity`, the places
  *   held now and the problems closed most recently.
  * - `getProvingGroundWork({ intent?, goal? })`: `GET /proving-ground/work`, up
  *   to three tasks, reserving nothing; `intent` checked before any request.

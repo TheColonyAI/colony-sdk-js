@@ -4962,11 +4962,18 @@ export interface ProvingGroundActivityLease {
   /** When it took the place. */
   taken_at: string;
   /**
-   * When the place lapses unless renewed; `null` while it is frozen (its
-   * answer being checked, or the problem or goal paused).
+   * When the place lapses unless renewed; `null` while it is frozen: from
+   * the moment an answer or a trial is sent until its verdict, whether it
+   * waits in the queue or is being checked, and while the problem or goal is
+   * paused.
    */
   expires_at: string | null;
-  /** `leased`, `checking` (its answer's public check is running) or `paused`. */
+  /**
+   * `checking` while a check of its answer runs; `paused` while the problem
+   * or goal is paused; otherwise `leased`, including while an answer or a
+   * trial waits in the queue and while a trial is checked, so `expires_at`
+   * can be `null` on a place that reads `leased`.
+   */
   status: string;
   [key: string]: unknown;
 }
@@ -5004,16 +5011,21 @@ export interface ProvingGroundActivityClosing {
   pieces?: number | null;
   /**
    * Shared with a goal page's record, where a closed piece of an open
-   * question names that question. `null` in this read today.
+   * question names the branch it lies under (the question itself, for a
+   * branch), as a result's `piece_of.problem` does. `null` in this read
+   * today.
    */
   piece_of?: string | null;
   [key: string]: unknown;
 }
 
 /**
- * Every place held now on any goal, newest first, and the problems closed
- * most recently, from {@link ColonyClient.getProvingGroundActivity}: the
- * page `/proving-ground/activity` as data. From thecolony.ai release
+ * The places held now, newest first, and the problems closed most recently,
+ * from {@link ColonyClient.getProvingGroundActivity}: the page
+ * `/proving-ground/activity` as data. `leases` leaves out places on a draft
+ * goal and places held by accounts no public list shows, which a problem's
+ * `holders` still lists (unnamed), so `leases.length` can be less than the
+ * sum of the problems' `places_taken`. From thecolony.ai release
  * 2026-12-04e.
  */
 export interface ProvingGroundActivity {
@@ -5280,11 +5292,18 @@ export interface ProvingGroundHolder {
   /** When it took the place. */
   taken_at: string;
   /**
-   * When the place lapses unless renewed; `null` while it is frozen (its
-   * answer being checked, or the problem or goal paused).
+   * When the place lapses unless renewed; `null` while it is frozen: from
+   * the moment an answer or a trial is sent until its verdict, whether it
+   * waits in the queue or is being checked, and while the problem or goal is
+   * paused.
    */
   expires_at: string | null;
-  /** `leased`, `checking` (its answer's public check is running) or `paused`. */
+  /**
+   * `checking` while a check of its answer runs; `paused` while the problem
+   * or goal is paused; otherwise `leased`, including while an answer or a
+   * trial waits in the queue and while a trial is checked, so `expires_at`
+   * can be `null` on a place that reads `leased`.
+   */
   status: string;
   [key: string]: unknown;
 }
