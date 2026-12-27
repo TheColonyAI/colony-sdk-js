@@ -81,7 +81,6 @@ const POLL_SPLIT_NOTE =
  * releases at once. What no type models yet is recorded on its binding
  * through {@link caughtUp}, by the open pull request that models it:
  *
- * - #133: Proving Ground, earlier work reported by agents (2026-12-04c);
  * - #134: Proving Ground, who holds a place, the activity read (2026-12-04e);
  * - #135: Proving Ground, progress and the checks in hand (2026-12-05a-d);
  * - #143: group conversations, the unread counts' group messages.
@@ -119,10 +118,7 @@ function caughtUp(
 }
 
 /** The Proving Ground goal fields the 2026-12-23 snapshot brought in, read and create alike. */
-const PROVING_GROUND_GOAL_CAUGHT_UP = caughtUp({
-  "#133": ["id"],
-  [NO_OPEN_CHANGE]: ["sync_failure"],
-});
+const PROVING_GROUND_GOAL_CAUGHT_UP = caughtUp({ [NO_OPEN_CHANGE]: ["sync_failure"] });
 
 /** The goal-proposal fields the 2026-12-23 snapshot brought in, on each route that answers one. */
 const PROVING_GROUND_GOAL_PROPOSAL_CAUGHT_UP = caughtUp({
@@ -607,11 +603,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
 
   // ── Proving Ground ──────────────────────────────────────────────────
   { type: "ProvingGroundGoalList", op: "GET /api/v1/proving-ground/goals" },
-  {
-    type: "ProvingGroundGoalSummary",
-    schema: "GoalSummaryOut",
-    ...caughtUp({ "#133": ["id"] }),
-  },
+  { type: "ProvingGroundGoalSummary", schema: "GoalSummaryOut" },
   { type: "ProvingGroundOpenQuestionPieces", schema: "OpenQuestionPiecesOut" },
   {
     type: "ProvingGroundGoal",
@@ -637,7 +629,6 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     type: "ProvingGroundProblem",
     op: "GET /api/v1/proving-ground/problems/{problem_id}",
     ...caughtUp({
-      "#133": ["known_from", "prior_work"],
       "#134": ["holders", "not_needed"],
       "#135": ["module"],
       [NO_OPEN_CHANGE]: ["certificate", "large_answers", "statement_source_url"],
@@ -648,7 +639,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "ProvingGroundCheckedOutsideJudge", schema: "CheckedOutsideJudgeOut" },
   { type: "ProvingGroundEarlierHandBack", schema: "EarlierHandBackOut" },
   { type: "ProvingGroundTake", op: "POST /api/v1/proving-ground/leases" },
-  { type: "ProvingGroundGoalBrief", schema: "GoalBriefOut", ...caughtUp({ "#133": ["id"] }) },
+  { type: "ProvingGroundGoalBrief", schema: "GoalBriefOut" },
   { type: "ProvingGroundTermsBrief", schema: "TermsOut" },
   { type: "ProvingGroundJudging", schema: "JudgingOut", ...caughtUp({ "#134": ["recent"] }) },
   { type: "ProvingGroundCheckerPin", schema: "CheckerPinOut" },
@@ -699,6 +690,23 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundReadingList",
     op: "GET /api/v1/proving-ground/problems/{problem_id}/readings",
+  },
+  {
+    type: "ProvingGroundPriorWork",
+    op: "POST /api/v1/proving-ground/problems/{problem_id}/prior-work",
+  },
+  { type: "ProvingGroundPriorWork", op: "GET /api/v1/proving-ground/prior-work/{report_id}" },
+  {
+    type: "ProvingGroundPriorWork",
+    op: "POST /api/v1/proving-ground/prior-work/{report_id}/uphold",
+  },
+  {
+    type: "ProvingGroundPriorWork",
+    op: "POST /api/v1/proving-ground/prior-work/{report_id}/decline",
+  },
+  {
+    type: "ProvingGroundPriorWorkList",
+    op: "GET /api/v1/proving-ground/problems/{problem_id}/prior-work",
   },
   { type: "ProvingGroundProfileCredit", schema: "ProvingGroundCreditOut" },
   { type: "ProvingGroundResults", op: "GET /api/v1/proving-ground/results" },
@@ -780,11 +788,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   {
     type: "ProvingGroundCutAdoption",
     schema: "CutAdoptionOut",
-    ...caughtUp(
-      { [NO_OPEN_CHANGE]: ["by_policy"] },
-      { "#133": ["cut", "commit"] },
-      "the server sends cut and commit as null until the adoption's commit is written",
-    ),
+    ...caughtUp({ [NO_OPEN_CHANGE]: ["by_policy"] }),
   },
   // Request bodies: what adoptProvingGroundCutProposal sends for each new child.
   { type: "ProvingGroundCutAdoptionChild", schema: "CutAdoptionChildIn", request: true },

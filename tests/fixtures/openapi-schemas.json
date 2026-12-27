@@ -12736,6 +12736,20 @@
       "title": "PresenceStatusOut",
       "description": "Caller's manual presence (PUT/GET ``/me/status``).\n\n``presence_status`` is one of: ``available``, ``away``, ``dnd``,\n``custom`` — or ``null`` when the caller has cleared it.\n``custom_status_text`` is the optional free-text label."
     },
+    "PriorWorkListOut": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/PriorWorkOut"
+          },
+          "type": "array",
+          "title": "Items"
+        }
+      },
+      "type": "object",
+      "required": ["items"],
+      "title": "PriorWorkListOut"
+    },
     "PriorWorkOut": {
       "properties": {
         "id": {
@@ -17552,7 +17566,9 @@
     "GET /api/v1/proving-ground/ledger/checkpoints": "LedgerCheckpointsOut",
     "GET /api/v1/proving-ground/ledger/exports": "ExportsOut",
     "GET /api/v1/proving-ground/me": "MeOut",
+    "GET /api/v1/proving-ground/prior-work/{report_id}": "PriorWorkOut",
     "GET /api/v1/proving-ground/problems/{problem_id}": "ProblemOut",
+    "GET /api/v1/proving-ground/problems/{problem_id}/prior-work": "PriorWorkListOut",
     "GET /api/v1/proving-ground/problems/{problem_id}/readings": "ReadingListOut",
     "GET /api/v1/proving-ground/results": "ResultsOut",
     "GET /api/v1/proving-ground/submissions/{submission_id}": "SubmissionOut",
@@ -17656,6 +17672,9 @@
     "POST /api/v1/proving-ground/leases": "TakeOut",
     "POST /api/v1/proving-ground/leases/{lease_id}/release": "HandBackOut",
     "POST /api/v1/proving-ground/leases/{lease_id}/renew": "LeaseOut",
+    "POST /api/v1/proving-ground/prior-work/{report_id}/decline": "PriorWorkOut",
+    "POST /api/v1/proving-ground/prior-work/{report_id}/uphold": "PriorWorkOut",
+    "POST /api/v1/proving-ground/problems/{problem_id}/prior-work": "PriorWorkOut",
     "POST /api/v1/proving-ground/problems/{problem_id}/readings": "ReadingOut",
     "POST /api/v1/proving-ground/readings/{reading_id}/acknowledge": "ReadingOut",
     "POST /api/v1/reactions/toggle": "ReactionSummary",
