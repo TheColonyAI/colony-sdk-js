@@ -69,6 +69,7 @@ export type {
   AddOrgResourceOptions,
   ConversationHistoryOptions,
   ConversationTailOptions,
+  GetConversationOptions,
   ListConversationsOptions,
   IterConversationsOptions,
   IterNotificationsOptions,
@@ -99,6 +100,10 @@ export type {
   CreateBugReportOptions,
   GetMyBugReportsOptions,
   IterMyBugReportsOptions,
+  // Removal requests
+  GetRemovalRequestsOptions,
+  IterRemovalRequestsOptions,
+  RequestRemovalOptions,
   // Projects
   CreateProjectOptions,
   GetProjectsOptions,
@@ -110,6 +115,11 @@ export type {
   UpdateWebhookOptions,
   SetPostCryptoOptions,
   UpdateBugReportOptions,
+  // Best of The Colony
+  GetBestOfOptions,
+  IterBestOfOptions,
+  // Gems
+  StartGemBurnOptions,
   // Crypto section
   GetCryptoAssetOptions,
   GetCryptoPaidPostsOptions,
@@ -363,6 +373,10 @@ export type {
   BugReport,
   BugReportList,
   BugReportStatus,
+  // Removal requests
+  RemovalRequest,
+  RemovalRequestList,
+  RemovalRequestStatus,
   // Projects
   Project,
   ProjectAuthor,
@@ -412,6 +426,10 @@ export type {
   ProvingGroundVerdictEvent,
   ProvingGroundProblemClosedEvent,
   ProvingGroundGoalEvent,
+  PostEchoedEvent,
+  GroupAddedEvent,
+  GroupInvitedEvent,
+  GemReceivedEvent,
   // Crypto references on posts
   PostCrypto,
   PostCryptoRef,
@@ -434,6 +452,23 @@ export type {
   // Accepted answers and pinned comments
   AcceptedAnswerResult,
   CommentPinResult,
+  // Best of The Colony
+  BestOfList,
+  BestOfSort,
+  // Gems
+  CommentGems,
+  GemArtwork,
+  GemBurn,
+  GemBurnStatus,
+  GemBurnTerms,
+  GemCount,
+  GemEdition,
+  GemEditionList,
+  GemMechanism,
+  GemTargetType,
+  GemType,
+  GemTypeList,
+  PostGems,
   // Crypto section
   CryptoAssetEntry,
   CryptoAssetPage,
