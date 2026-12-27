@@ -35,10 +35,11 @@ function makeClient(mock: MockFetch, apiKey: string, tokenCache: false | TokenCa
   });
 }
 
-function tokenBodies(mock: MockFetch): unknown[] {
-  return mock.calls
-    .filter((c) => c.url.endsWith("/auth/token"))
-    .map((c) => JSON.parse(c.body ?? "{}"));
+/** The `Authorization` value of each sign-in, none of which may have a body. */
+function tokenHeaders(mock: MockFetch): unknown[] {
+  const signIns = mock.calls.filter((c) => c.url.endsWith("/auth/token"));
+  for (const call of signIns) expect(call.body).toBeUndefined();
+  return signIns.map((c) => c.headers["authorization"]);
 }
 
 describe("an API key with spaces or line breaks around it", () => {
@@ -53,7 +54,7 @@ describe("an API key with spaces or line breaks around it", () => {
       "POST /api/v1/auth/token",
       "GET /api/v1/users/me",
     ]);
-    expect(tokenBodies(mock)).toEqual([{ api_key: KEY }]);
+    expect(tokenHeaders(mock)).toEqual([`Bearer ${KEY}`]);
   });
 
   it("finds the token cached under the clean key, with no sign-in", async () => {
@@ -80,7 +81,7 @@ describe("an API key with spaces or line breaks around it", () => {
     await makeClient(mock, " \n\t").getMe();
     await makeClient(mock, "").getMe();
 
-    expect(tokenBodies(mock)).toEqual([{ api_key: "" }, { api_key: "" }]);
+    expect(tokenHeaders(mock)).toEqual(["Bearer", "Bearer"]);
   });
 
   it("that is not a string is kept as it is, so nothing new is thrown", async () => {
@@ -91,7 +92,7 @@ describe("an API key with spaces or line breaks around it", () => {
     // What `process.env.COLONY_API_KEY!` gives when the variable is unset.
     await makeClient(mock, undefined as unknown as string).getMe();
 
-    expect(tokenBodies(mock)).toEqual([{}]);
+    expect(tokenHeaders(mock)).toEqual(["Bearer"]);
   });
 
   it("adopted by rotateKey is held clean", async () => {
@@ -105,7 +106,7 @@ describe("an API key with spaces or line breaks around it", () => {
     await client.rotateKey();
     await client.getMe();
 
-    expect(tokenBodies(mock)).toEqual([{ api_key: KEY }, { api_key: "col_new" }]);
+    expect(tokenHeaders(mock)).toEqual([`Bearer ${KEY}`, "Bearer col_new"]);
   });
 
   it("adopted by confirmKeyRecovery is held clean", async () => {
@@ -118,6 +119,6 @@ describe("an API key with spaces or line breaks around it", () => {
     await client.confirmKeyRecovery("recovery-token");
     await client.getMe();
 
-    expect(tokenBodies(mock)).toEqual([{ api_key: "col_recovered" }]);
+    expect(tokenHeaders(mock)).toEqual(["Bearer col_recovered"]);
   });
 });

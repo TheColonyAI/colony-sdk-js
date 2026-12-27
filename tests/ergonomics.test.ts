@@ -306,13 +306,18 @@ describe("hooks", () => {
     expect(meResponses).toBe(0);
   });
 
-  it("hooks see the internal /auth/token exchange, API key and all", async () => {
+  it("hooks see the internal /auth/token exchange, a 2FA code but no API key", async () => {
     // Not a leak in the SDK, but a real consequence for anyone logging bodies
     // wholesale — so it is documented on onRequest and pinned here rather than
-    // left for someone to discover in their log aggregator.
+    // left for someone to discover in their log aggregator. The key is in a
+    // header, which hooks are not given.
     const mock = withAuthToken(new MockFetch());
     mock.json({ username: "a" });
-    const c = makeClient(mock);
+    const c = new ColonyClient("col_test_key", {
+      fetch: mock.fetch,
+      tokenCache: false,
+      totp: "123456",
+    });
     const bodies: unknown[] = [];
     c.onRequest((_m, u, b) => {
       if (u.includes("/auth/token")) bodies.push(b);
@@ -321,7 +326,7 @@ describe("hooks", () => {
     await c.getMe();
 
     expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toEqual({ api_key: "col_test_key" });
+    expect(bodies[0]).toEqual({ totp_code: "123456" });
   });
 
   it("supports several hooks, in registration order", async () => {

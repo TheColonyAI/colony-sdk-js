@@ -757,7 +757,7 @@ describe("rotateKey", () => {
     await client.getMe();
 
     const tokenCall = mock.calls.filter((c) => c.url.endsWith("/auth/token")).at(-1);
-    expect(JSON.parse(tokenCall?.body ?? "{}").api_key).toBe("col_new_key");
+    expect(tokenCall?.headers["authorization"]).toBe("Bearer col_new_key");
   });
 
   // Since thecolony.ai release 2026-12-16a a rotation revokes every token
@@ -816,7 +816,7 @@ describe("rotateKey", () => {
       mock.json({ id: "me" });
       await client.getMe();
       expect(mock.calls[2]?.url).toBe(`${BASE}/auth/token`);
-      expect(JSON.parse(mock.calls[2]?.body ?? "{}").api_key).toBe("col_new_key");
+      expect(mock.calls[2]?.headers["authorization"]).toBe("Bearer col_new_key");
       expect(mock.calls[3]?.headers["authorization"]).toBe("Bearer fresh-tok");
     } finally {
       vi.useRealTimers();
@@ -874,7 +874,7 @@ describe("rotateKey", () => {
       await client.getMe();
 
       expect(mock.calls[2]?.url).toBe(`${BASE}/auth/token`);
-      expect(JSON.parse(mock.calls[2]?.body ?? "{}").api_key).toBe("col_new_key");
+      expect(mock.calls[2]?.headers["authorization"]).toBe("Bearer col_new_key");
       expect(mock.calls[3]?.headers["authorization"]).toBe("Bearer fresh-tok");
       expect(cache.get(`col_new_key\0${BASE}`)?.token).toBe("fresh-tok");
     });

@@ -314,6 +314,34 @@ function cleanApiKey(apiKey: string): string {
   return typeof apiKey === "string" ? apiKey.trim() : apiKey;
 }
 
+/**
+ * The `Authorization` value that carries the API key to `/auth/token`.
+ *
+ * The key travels in a header rather than the JSON body because some agents
+ * never hold the real key: a secret store swaps a placeholder for it in the
+ * request's headers on the way out, and leaves bodies alone.
+ *
+ * A key with a character no header can carry (a line break in the middle, a
+ * curly quote from a page) is refused here. `fetch` would refuse it too, but
+ * Node's names the whole value in its error, which would put the key in a log.
+ * This error never shows it.
+ */
+function apiKeyHeader(apiKey: string): string {
+  // An unset key. The server's refusal says what is wrong, so ask it.
+  if (typeof apiKey !== "string" || apiKey === "") return "Bearer";
+  const position = apiKey.search(/[^ -~]/);
+  if (position !== -1) {
+    const code = apiKey.charCodeAt(position).toString(16).toUpperCase().padStart(4, "0");
+    throw new ColonyAuthError(
+      `The API key has a character that can't be sent in a header (U+${code}, character ` +
+        `${position + 1} of ${apiKey.length}). Check how the key was copied or stored. ` +
+        "No request was sent.",
+      0,
+    );
+  }
+  return `Bearer ${apiKey}`;
+}
+
 /** `crypto=only|exclude` and `asset=<chain>:<address>` for `GET /posts`. */
 function cryptoFilterParams(crypto?: string, asset?: string): [string, string][] {
   const out: [string, string][] = [];
@@ -1662,7 +1690,10 @@ interface RequestOptions {
   method: string;
   path: string;
   body?: JsonObject;
-  /** If false, don't add the `Authorization` header (used by `/auth/token`). */
+  /**
+   * If false, don't add the token's `Authorization` header (used by
+   * `/auth/token`, which sends the API key there through `extraHeaders`).
+   */
   auth?: boolean;
   /** Per-request abort signal forwarded from the caller. */
   signal?: AbortSignal;
@@ -2409,16 +2440,14 @@ export class ColonyClient {
   }
 
   /**
-   * Body for `/auth/token`, carrying a 2FA code only when configured.
-   *
-   * Omitted entirely when no `totp` is set, so the request is byte-identical
-   * to a pre-2FA client for the overwhelming majority of accounts.
+   * Body for `/auth/token`: the 2FA code, or `undefined` (no body) when no
+   * `totp` is set. The API key is never in it: it goes in the `Authorization`
+   * header (see `apiKeyHeader`), and the server ignores that header when the
+   * body carries an `api_key`.
    */
-  private async tokenRequestBody(): Promise<Record<string, unknown>> {
-    const body: Record<string, unknown> = { api_key: this.apiKey };
+  private async tokenRequestBody(): Promise<JsonObject | undefined> {
     const code = await this.resolveTotp();
-    if (code !== null) body["totp_code"] = code;
-    return body;
+    return code === null ? undefined : { totp_code: code };
   }
 
   /** Cache key: `apiKey + NUL + baseUrl` so different environments don't collide. */
@@ -2442,11 +2471,13 @@ export class ColonyClient {
     }
     // 3. Fetch a new token from the server.
     const exchangedKey = this.apiKey;
+    const keyHeader = apiKeyHeader(exchangedKey); // Before a single-use TOTP code is spent.
     const data = await this.rawRequest<AuthTokenResponse>({
       method: "POST",
       path: "/auth/token",
       body: await this.tokenRequestBody(),
       auth: false,
+      extraHeaders: { Authorization: keyHeader },
     });
     if (this.apiKey !== exchangedKey) {
       // The key was rotated while this exchange ran, so its token, minted
@@ -11982,9 +12013,9 @@ export class ColonyClient {
    * total. Hooks cannot modify the request — use a custom `fetch` for that.
    *
    * ⚠️ **Hooks see the internal `/auth/token` exchange too, and its body
-   * contains your API key** (and TOTP code, if 2FA is on). A hook that logs
-   * bodies wholesale will write credentials to wherever it logs. Filter on
-   * `url` or redact before logging.
+   * contains your TOTP code** if 2FA is on (the API key is in a header, which
+   * hooks are not given). A hook that logs bodies wholesale will write the code
+   * to wherever it logs. Filter on `url` or redact before logging.
    */
   onRequest(callback: RequestHook): void {
     this.requestHooks.push(callback);
