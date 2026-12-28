@@ -17,6 +17,7 @@ The same code as 0.24.0, which reached JSR but not npm: the release workflow sto
 ### Internal
 
 - The release workflow checks that no registry serves the version once, before either publish job starts. The npm job used to check while the JSR one was running, and refused the release if JSR finished first.
+- The check that npm serves the published bytes waits up to 15 minutes for the version to appear. npm can take several minutes, and the check asked once.
 
 ## 0.24.0 — 2026-12-28
 
