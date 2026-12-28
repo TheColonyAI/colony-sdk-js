@@ -101,6 +101,7 @@ The release workflow refuses to publish if the tag version doesn't match
    git push origin vX.Y.Z
    ```
 8. **Watch the release workflow.** It runs `verify-tag` → `test (20, 22)` →
+   `prestate` (no registry has this version yet) →
    `publish` (npm) and `publish-jsr` in parallel → `github-release`. Both
    publish jobs require `id-token: write`. If npm rejects the OIDC token,
    double-check that the Trusted Publisher on npmjs.com matches the workflow

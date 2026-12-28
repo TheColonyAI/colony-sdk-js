@@ -86,6 +86,32 @@ function integrityOf(path) {
 }
 
 /**
+ * npm's `dist` for this version, waiting for it to appear.
+ *
+ * `npm publish` returns before the registry serves the version ("Your package
+ * is being processed and may take a few minutes to become available"). On
+ * 2026-12-28 two packages took between two and five minutes, so asking once
+ * fails a release that landed. Only the absence is waited for: a version that
+ * is served with other bytes still fails at once, in `digest`.
+ *
+ * NPM_WAIT_SECONDS changes the limit, 900 by default.
+ */
+async function npmDist(version) {
+  const limit = Number(process.env.NPM_WAIT_SECONDS ?? 900);
+  const start = Date.now();
+  for (;;) {
+    const dist = (await getJson(NPM)).versions?.[version]?.dist;
+    if (dist) return dist;
+    const waited = Math.round((Date.now() - start) / 1000);
+    if (waited >= limit) {
+      die(`npm still does not serve ${version} after ${waited}s — the publish did not land.`);
+    }
+    console.log(`  npm does not serve ${version} yet (${waited}s); asking again in 15s`);
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
+  }
+}
+
+/**
  * Post-publish: check that each registry serves OUR artifact.
  *
  * The two registries need different checks, and finding out why is the
@@ -125,9 +151,7 @@ async function digest(version) {
   console.log(`Artifact verification for ${version}\n`);
 
   // ---- npm: full byte comparison, the strong case
-  const npmMeta = await getJson(NPM);
-  const dist = npmMeta.versions?.[version]?.dist;
-  if (!dist) die(`npm does not serve ${version} at all — the publish did not land.`);
+  const dist = await npmDist(version);
 
   const packed = JSON.parse(
     execFileSync("npm", ["pack", "--json", "--pack-destination", "/tmp"], { encoding: "utf8" }),
