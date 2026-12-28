@@ -86,8 +86,13 @@ const MODULES = ["src/types.ts", "src/crypto.ts"];
  * The snapshot regenerated from the live API brought in 74 fields no type
  * models; each is `optional` on its binding, with the open pull request that
  * models it (`caughtUp` in `tests/schema-bindings.ts`).
+ *
+ * 83 -> 82 (2026-12-27): `Notification.conversation_id` modelled; the group
+ * list's schemas, the unread summary's and `/since`'s arrived modelled. Only
+ * those routes and schemas were added to the snapshot, from the live API
+ * (thecolony.ai release 2026-12-27a).
  */
-const UNMODELLED_BASELINE = 83;
+const UNMODELLED_BASELINE = 82;
 
 // ── The snapshot ─────────────────────────────────────────────────────
 
