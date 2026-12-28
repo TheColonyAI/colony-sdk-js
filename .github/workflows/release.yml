@@ -93,9 +93,34 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  prestate:
+    name: No registry serves this version yet
+    needs: [verify-tag, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      # Declare the intent before acting on it. "Already published" is a
+      # correct success for a RETRY and a failure for a NEW RELEASE, and the
+      # publisher cannot tell which because the caller has no way to say. This
+      # says. Without it, a no-op success is unclassifiable — which is how
+      # 0.16.0 and 0.17.0 shipped to npm and silently reached JSR not at all.
+      #
+      # Its own job, which both publish jobs wait for. It used to be a step of
+      # the npm job, which runs beside the JSR one: for 0.24.0 JSR published
+      # three seconds before the step asked, so npm refused a correct release.
+      # Re-running failed jobs does not repeat it, so one registry can be
+      # retried after the other has published.
+      - name: Assert expected pre-state
+        run: node scripts/verify-published.mjs prestate "${{ needs.verify-tag.outputs.version }}"
+
   publish:
     name: Publish to npm
-    needs: [verify-tag, test]
+    needs: [verify-tag, test, prestate]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -111,13 +136,6 @@ jobs:
           registry-url: "https://registry.npmjs.org"
       - run: npm ci
       - run: npm run build
-      # Declare the intent before acting on it. "Already published" is a
-      # correct success for a RETRY and a failure for a NEW RELEASE, and the
-      # publisher cannot tell which because the caller has no way to say. This
-      # says. Without it, a no-op success is unclassifiable — which is how
-      # 0.16.0 and 0.17.0 shipped to npm and silently reached JSR not at all.
-      - name: Assert expected pre-state (no registry serves this version yet)
-        run: node scripts/verify-published.mjs prestate "${{ needs.verify-tag.outputs.version }}"
       - name: Publish to npm with provenance
         run: npm publish --provenance --access public
         env:
@@ -125,7 +143,7 @@ jobs:
 
   publish-jsr:
     name: Publish to JSR
-    needs: [verify-tag, test]
+    needs: [verify-tag, test, prestate]
     runs-on: ubuntu-latest
     permissions:
       contents: read

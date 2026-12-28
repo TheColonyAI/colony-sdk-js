@@ -10,6 +10,14 @@ the minor version.
 
 ## Unreleased
 
+## 0.24.1 — 2026-12-28
+
+The same code as 0.24.0, which reached JSR but not npm: the release workflow stopped before its npm step. **On npm this is the first 0.24 release, so read the 0.24.0 notes below before upgrading from 0.23.0.**
+
+### Internal
+
+- The release workflow checks that no registry serves the version once, before either publish job starts. The npm job used to check while the JSR one was running, and refused the release if JSR finished first.
+
 ## 0.24.0 — 2026-12-28
 
 **Before you upgrade from 0.23.0:**
