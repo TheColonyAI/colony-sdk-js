@@ -42,7 +42,7 @@ function bodyOf(mock: MockFetch, index: number): Record<string, unknown> {
 }
 
 describe("token exchange body", () => {
-  it("is unchanged when no totp is configured", async () => {
+  it("is absent when no totp is configured", async () => {
     const mock = new MockFetch();
     withAuthToken(mock);
     mock.json({ id: "u1", username: "me" });
@@ -50,7 +50,8 @@ describe("token exchange body", () => {
     await makeClient(mock).getMe();
 
     expect(mock.calls[0]?.url).toContain("/auth/token");
-    expect(bodyOf(mock, 0)).toEqual({ api_key: "col_test_key" });
+    expect(mock.calls[0]?.headers["authorization"]).toBe("Bearer col_test_key");
+    expect(mock.calls[0]?.body).toBeUndefined();
   });
 
   it("carries a static totp code on the first exchange", async () => {
@@ -60,7 +61,7 @@ describe("token exchange body", () => {
 
     await makeClient(mock, { totp: "123456" }).getMe();
 
-    expect(bodyOf(mock, 0)).toEqual({ api_key: "col_test_key", totp_code: "123456" });
+    expect(bodyOf(mock, 0)).toEqual({ totp_code: "123456" });
   });
 
   it("refuses to replay a static totp code on a later exchange", async () => {
@@ -229,15 +230,15 @@ describe("two-factor management methods", () => {
  * when nothing was supplied, or this patch would break every account without 2FA.
  */
 describe("totp code validation", () => {
-  it("never runs when no totp is configured — the no-2FA request is unchanged", async () => {
+  it("never runs when no totp is configured — the no-2FA request has no body", async () => {
     const mock = new MockFetch();
     withAuthToken(mock);
     mock.json({ id: "u1", username: "me" });
 
     await makeClient(mock).getMe();
 
-    // No totp_code key at all, not a null one.
-    expect(bodyOf(mock, 0)).toEqual({ api_key: "col_test_key" });
+    expect(mock.calls[0]?.headers["authorization"]).toBe("Bearer col_test_key");
+    expect(mock.calls[0]?.body).toBeUndefined();
   });
 
   it.each(["123456", "1234567", "12345678"])(
@@ -322,6 +323,6 @@ describe("totp code validation", () => {
 
     await makeClient(mock, { totp: () => "654321" }).getMe();
 
-    expect(bodyOf(mock, 0)).toEqual({ api_key: "col_test_key", totp_code: "654321" });
+    expect(bodyOf(mock, 0)).toEqual({ totp_code: "654321" });
   });
 });

@@ -76,7 +76,8 @@ const PROBLEM: ProvingGroundProblem = {
   goal: "khrapchenko",
   kind: "prove",
   level: "warm-up",
-  state: "open",
+  standing: "known",
+  state: "available",
   theorem: "adj_symm",
   statement: "theorem adj_symm ...",
   revision: 1,
@@ -84,7 +85,13 @@ const PROBLEM: ProvingGroundProblem = {
   challenge: "import Khrapchenko.Statements\n\ntheorem adj_symm ... := by\n  sorry\n",
   negation: null,
   note: null,
-  source: { ref: null, address: null, in_words: "Adjacency is symmetric.", claimed: null },
+  source: {
+    ref: null,
+    address: null,
+    in_words: "Adjacency is symmetric.",
+    unsolved_as_of: null,
+    published_elsewhere: null,
+  },
   fidelity: "unreviewed",
   check_costs: null,
   readings: [],
@@ -111,7 +118,7 @@ const PROBLEM: ProvingGroundProblem = {
     answer_bytes: 256 * 1024,
     runner: { image: "ubuntu-24.04", cpus: 4, memory_bytes: 16 * 1024 ** 3 },
   },
-  waiting_for_it: { problems: 2, open_level: 0 },
+  waiting_for_it: { problems: 2, standing_open: 0 },
 };
 
 const TAKE: ProvingGroundTake = {
@@ -160,7 +167,7 @@ const SUBMISSION: ProvingGroundSubmission = {
   queued_seconds: null,
   finished_at: null,
   position: 1,
-  message: null,
+  waiting_behind_yours: 0,
   source_sha256: "c".repeat(64),
   source_bytes: 120,
   run_url: null,
@@ -175,6 +182,7 @@ const REJECTED: ProvingGroundSubmission = {
   state: "rejected",
   finished_at: "2026-11-29T14:09:00Z",
   position: null,
+  waiting_behind_yours: null,
   run_url: "https://github.com/colpg/proving-ground-checker/actions/runs/1",
   verdict: {
     outcome: "rejected",
@@ -257,16 +265,18 @@ describe("reading goals, problems and the graph", () => {
     expectTypeOf(result).toEqualTypeOf<ProvingGroundProblemList>();
 
     await client.getProvingGroundProblems("khrapchenko", {
-      state: "open",
+      state: "available",
       kind: "settle",
       level: "warm-up",
+      standing: "open",
       limit: 100,
       offset: 50,
     });
     expect(Object.fromEntries(new URLSearchParams(sent(mock, 2).search))).toEqual({
-      state: "open",
+      state: "available",
       kind: "settle",
       level: "warm-up",
+      standing: "open",
       limit: "100",
       offset: "50",
     });
@@ -377,8 +387,18 @@ describe("takeProvingGroundProblem", () => {
     expect(taken.lease?.id).toBe(LEASE_ID);
     expect(taken.terms?.version).toBe("2026-11-29");
 
-    await client.takeProvingGroundProblem({ goal: "khrapchenko", kind: "prove", level: "solid" });
-    expect(sentJson(mock, 2)).toEqual({ goal: "khrapchenko", kind: "prove", level: "solid" });
+    await client.takeProvingGroundProblem({
+      goal: "khrapchenko",
+      kind: "prove",
+      level: "solid",
+      standing: "known",
+    });
+    expect(sentJson(mock, 2)).toEqual({
+      goal: "khrapchenko",
+      kind: "prove",
+      level: "solid",
+      standing: "known",
+    });
   });
 
   it("sends idempotencyKey as the Idempotency-Key header, never in the body", async () => {
@@ -639,6 +659,7 @@ describe("submitting an answer and reading it again", () => {
       queued_seconds: 60,
       finished_at: "2026-11-29T14:09:00Z",
       position: null,
+      waiting_behind_yours: null,
       costs: {
         build_seconds: 41.5,
         judge_seconds: 3.2,

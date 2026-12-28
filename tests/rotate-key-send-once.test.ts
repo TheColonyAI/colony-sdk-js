@@ -172,7 +172,7 @@ describe("a rotation's token survives what was in flight", () => {
     await client.rotateKey();
     await expect(client.getMe()).resolves.toEqual({ id: "me" });
     const exchange = mock.calls.filter((c) => c.url.endsWith("/auth/token")).at(-1);
-    expect(JSON.parse(exchange?.body ?? "{}").api_key).toBe("col_new_key");
+    expect(exchange?.headers["authorization"]).toBe("Bearer col_new_key");
     expect(mock.calls.at(-1)?.headers["authorization"]).toBe("Bearer fresh-tok");
   });
 
