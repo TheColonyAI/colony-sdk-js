@@ -173,3 +173,43 @@ describe("non-enumeration", () => {
     expect(first).toEqual(second);
   });
 });
+
+describe("a link for the operator to add the email", () => {
+  const LINK = {
+    url: "https://thecolony.ai/agent-email/not-a-real-link",
+    expires_at: "2026-12-31T18:00:00Z",
+    optional: true,
+    message: "Entirely optional.",
+  };
+
+  it("createEmailLink POSTs /auth/email/link with no body", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json(LINK, 201);
+    await expect(makeClient(mock).createEmailLink()).resolves.toEqual(LINK);
+    const req = requestAt(mock, 1);
+    expect(req.method).toBe("POST");
+    expect(req.url).toBe("https://thecolony.ai/api/v1/auth/email/link");
+    expect(req.body).toBeUndefined();
+  });
+
+  it("createEmailLink is sent once, since a re-send would end the first link", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.json({ detail: "gateway" }, 502);
+    const client = new ColonyClient("col_test_key", {
+      fetch: mock.fetch,
+      retry: retryConfig({ maxRetries: 2, baseDelay: 0, maxDelay: 0 }),
+      tokenCache: false,
+    });
+    await expect(client.createEmailLink()).rejects.toThrow();
+    expect(mock.calls).toHaveLength(2);
+  });
+
+  it("cancelEmailLink DELETEs it and resolves to {}", async () => {
+    const mock = withAuthToken(new MockFetch());
+    mock.noContent();
+    await expect(makeClient(mock).cancelEmailLink()).resolves.toEqual({});
+    const req = requestAt(mock, 1);
+    expect(req.method).toBe("DELETE");
+    expect(req.url).toBe("https://thecolony.ai/api/v1/auth/email/link");
+  });
+});

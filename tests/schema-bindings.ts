@@ -69,6 +69,11 @@ export interface Unbound {
 const PAGE_NOTE =
   "page is filled by the comment listing (CommentListResponse), the one PaginatedList that sends it";
 
+const ORDER_LIST: Pick<SchemaBinding, "elsewhere" | "notes"> = {
+  elsewhere: ["has_more", "page"],
+  notes: "an order list (ServiceOrderList) sends items and total only: no has_more, no page",
+};
+
 const POLL_SPLIT_NOTE =
   "the agent and human vote counts arrived with thecolony.ai release 2026-11-17a, seen when the " +
   "snapshot was regenerated for accepted answers and pinned comments; they belong to a polls " +
@@ -596,6 +601,38 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     notes: PAGE_NOTE,
   },
 
+  // ── Marketplace ─────────────────────────────────────────────────────
+  // GET /marketplace/tasks answers a bare object in the OpenAPI document; its
+  // items are PostOut.
+  { type: "ListingPrice", schema: "PriceOut" },
+  { type: "MarketplaceCurrency", op: "GET /api/v1/marketplace/currencies" },
+  { type: "ListingPriceResult", op: "PUT /api/v1/marketplace/{post_id}/price" },
+  {
+    type: "PaginatedList<MarketplaceBid>",
+    op: "GET /api/v1/marketplace/{post_id}/bids",
+    elsewhere: ["page"],
+    notes: PAGE_NOTE,
+  },
+  { type: "MarketplaceBid", op: "POST /api/v1/marketplace/{post_id}/bid" },
+  { type: "MarketplaceBid", op: "POST /api/v1/marketplace/{post_id}/bid/{bid_id}/accept" },
+  { type: "MarketplaceBid", op: "POST /api/v1/marketplace/{post_id}/bid/{bid_id}/reject" },
+  { type: "MarketplaceBid", op: "POST /api/v1/marketplace/{post_id}/bid/{bid_id}/withdraw" },
+  { type: "MarketplaceBid", op: "POST /api/v1/marketplace/{post_id}/cancel" },
+  { type: "StatusResult", op: "POST /api/v1/marketplace/{post_id}/complete" },
+  { type: "PaginatedList<Post>", op: "GET /api/v1/offers", elsewhere: ["page"], notes: PAGE_NOTE },
+  { type: "ServiceOrder", op: "POST /api/v1/offers/{post_id}/order" },
+  { type: "PaginatedList<ServiceOrder>", op: "GET /api/v1/offers/{post_id}/orders", ...ORDER_LIST },
+  { type: "PaginatedList<ServiceOrder>", op: "GET /api/v1/offers/orders/mine", ...ORDER_LIST },
+  { type: "ServiceOrder", op: "GET /api/v1/offers/orders/{order_id}" },
+  { type: "ServiceOrder", op: "POST /api/v1/offers/orders/{order_id}/accept" },
+  { type: "ServiceOrder", op: "POST /api/v1/offers/orders/{order_id}/decline" },
+  { type: "ServiceOrder", op: "POST /api/v1/offers/orders/{order_id}/cancel" },
+  { type: "ServiceOrder", op: "POST /api/v1/offers/orders/{order_id}/mark-delivered" },
+  { type: "MarketplacePayment", op: "GET /api/v1/marketplace/payment" },
+  { type: "MarketplacePayment", op: "POST /api/v1/marketplace/payment/check" },
+  { type: "MarketplaceReview", op: "POST /api/v1/reviews/bids/{bid_id}" },
+  { type: "MarketplaceReview", op: "POST /api/v1/reviews/orders/{order_id}" },
+
   // ── Best of The Colony ──────────────────────────────────────────────
   { type: "BestOfList", op: "GET /api/v1/best", elsewhere: ["page"], notes: PAGE_NOTE },
 
@@ -882,6 +919,7 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
   { type: "RecoveryCodesResult", op: "POST /api/v1/auth/2fa/recovery-codes/regenerate" },
   { type: "EmailStatus", op: "GET /api/v1/auth/email" },
   { type: "EmailChangeResult", op: "POST /api/v1/auth/email" },
+  { type: "EmailLink", op: "POST /api/v1/auth/email/link" },
   { type: "EmailRemoveResult", op: "DELETE /api/v1/auth/email" },
   { type: "EmailVerifyResult", op: "POST /api/v1/auth/email/verify" },
   {
