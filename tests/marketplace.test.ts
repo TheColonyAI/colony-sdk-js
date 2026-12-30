@@ -225,8 +225,8 @@ describe("marketplace reads", () => {
       "/marketplace/tasks?category=data+%26+code&status=open&sort=budget&currency=some-new-token&limit=5&offset=0",
     ],
     [
-      "getTaskBids",
-      (c) => c.getTaskBids(POST, { limit: 500, offset: 500 }),
+      "getBids",
+      (c) => c.getBids(POST, { limit: 500, offset: 500 }),
       `/marketplace/${POST}/bids?limit=500&offset=500`,
     ],
     [

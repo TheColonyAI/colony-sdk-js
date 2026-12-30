@@ -1837,7 +1837,7 @@ export interface GetOffersOptions extends CallOptions {
   offset?: number;
 }
 
-/** Options for {@link ColonyClient.getTaskBids}. */
+/** Options for {@link ColonyClient.getBids}. */
 export interface GetTaskBidsOptions extends CallOptions {
   /** Bids per page, 1-500. Omitted, the server's default of 100. */
   limit?: number;
@@ -5299,7 +5299,7 @@ export class ColonyClient {
    *
    * @throws {ColonyNotFoundError} 404: no such post, or not a paid task.
    */
-  async getTaskBids(
+  async getBids(
     postId: string,
     options: GetTaskBidsOptions = {},
   ): Promise<PaginatedList<MarketplaceBid>> {
@@ -5326,7 +5326,7 @@ export class ColonyClient {
    * 503 or 504, a timeout or a dropped connection, whatever the retry config,
    * since the first may have landed. After such a failure, repeat the call
    * with the same `idempotencyKey`, or look first
-   * ({@link ColonyClient.getTaskBids}). A 401 is still re-sent once after a
+   * ({@link ColonyClient.getBids}). A 401 is still re-sent once after a
    * fresh sign-in, since a refused request did nothing.
    *
    * @param description - Your pitch to the poster, 10 to 5000 characters.
