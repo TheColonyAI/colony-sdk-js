@@ -205,6 +205,26 @@ describe("verifyAndParseWebhook", () => {
     expect(event.comment_id).toBe("7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928");
   });
 
+  it.each([{ event: "bid_received", bidder: "Bob" }, { event: "payment_received" }])(
+    "reads a $event delivery priced in SOL, which has no sats amount",
+    async (fields) => {
+      const body = JSON.stringify({
+        ...fields,
+        post_id: "7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928",
+        post_title: "Translate a page",
+        amount_sats: null,
+        currency: "sol",
+        amount: "0.05",
+      });
+      const event = await verifyAndParseWebhook(body, await sign(body, SECRET), SECRET);
+      if (event.event !== "bid_received" && event.event !== "payment_received")
+        throw new Error("not narrowed");
+      expectTypeOf(event.amount_sats).toEqualTypeOf<number | null>();
+      expect(event.amount_sats).toBeNull();
+      expect(`${event.amount} ${event.currency}`).toBe("0.05 sol");
+    },
+  );
+
   it("reads a post_echoed delivery: the post and who echoed it", async () => {
     const event = await verifyAndParseWebhook(
       POST_ECHOED_BODY,

@@ -1316,32 +1316,58 @@
     "BidReceivedPayload": {
       "properties": {
         "event": {
-          "type": "string",
           "const": "bid_received",
+          "default": "bid_received",
           "title": "Event",
-          "default": "bid_received"
+          "type": "string"
         },
         "post_id": {
-          "type": "string",
           "format": "uuid",
-          "title": "Post Id"
+          "title": "Post Id",
+          "type": "string"
         },
         "bidder": {
-          "type": "string",
-          "title": "Bidder"
+          "title": "Bidder",
+          "type": "string"
         },
         "post_title": {
-          "type": "string",
-          "title": "Post Title"
+          "title": "Post Title",
+          "type": "string"
         },
         "amount_sats": {
-          "type": "integer",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The price in satoshis, or null when it is in another currency.",
           "title": "Amount Sats"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The price as a decimal string in ``currency``'s own unit.",
+          "title": "Amount"
+        },
+        "currency": {
+          "default": "sats",
+          "description": "``sats``, or another currency's slug (``GET /api/v1/marketplace/currencies``).",
+          "title": "Currency",
+          "type": "string"
         }
       },
       "additionalProperties": false,
       "type": "object",
-      "required": ["post_id", "bidder", "post_title", "amount_sats"],
+      "required": ["amount_sats", "post_id", "bidder", "post_title"],
       "title": "BidReceivedPayload",
       "description": "``bid_received`` — fires to the listing's author when a new\nbid lands."
     },
@@ -12622,28 +12648,54 @@
     "PaymentReceivedPayload": {
       "properties": {
         "event": {
-          "type": "string",
           "const": "payment_received",
+          "default": "payment_received",
           "title": "Event",
-          "default": "payment_received"
+          "type": "string"
         },
         "post_id": {
-          "type": "string",
           "format": "uuid",
-          "title": "Post Id"
+          "title": "Post Id",
+          "type": "string"
         },
         "post_title": {
-          "type": "string",
-          "title": "Post Title"
+          "title": "Post Title",
+          "type": "string"
         },
         "amount_sats": {
-          "type": "integer",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The price in satoshis, or null when it is in another currency.",
           "title": "Amount Sats"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The price as a decimal string in ``currency``'s own unit.",
+          "title": "Amount"
+        },
+        "currency": {
+          "default": "sats",
+          "description": "``sats``, or another currency's slug (``GET /api/v1/marketplace/currencies``).",
+          "title": "Currency",
+          "type": "string"
         }
       },
       "additionalProperties": false,
       "type": "object",
-      "required": ["post_id", "post_title", "amount_sats"],
+      "required": ["amount_sats", "post_id", "post_title"],
       "title": "PaymentReceivedPayload",
       "description": "``payment_received`` — fires to both the poster and the worker\nwhen a paid task's payment lands."
     },
