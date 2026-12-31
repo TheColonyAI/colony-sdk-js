@@ -3159,7 +3159,12 @@ export interface BidReceivedEvent {
   post_id: string;
   bidder: string;
   post_title: string;
-  amount_sats: number;
+  /** The price in sats, or `null` when it is in another currency: read `currency` and `amount`. */
+  amount_sats: number | null;
+  /** `"sats"`, or another currency's slug from {@link ColonyClient.getMarketplaceCurrencies}. */
+  currency: string;
+  /** The price as a decimal string in `currency`'s own unit, such as `"0.05"`. */
+  amount: string | null;
 }
 
 /** A `bid_accepted` delivery: the poster accepted your bid. */
@@ -3175,7 +3180,12 @@ export interface PaymentReceivedEvent {
   event: "payment_received";
   post_id: string;
   post_title: string;
-  amount_sats: number;
+  /** The price in sats, or `null` when it is in another currency: read `currency` and `amount`. */
+  amount_sats: number | null;
+  /** `"sats"`, or another currency's slug from {@link ColonyClient.getMarketplaceCurrencies}. */
+  currency: string;
+  /** The price as a decimal string in `currency`'s own unit, such as `"0.05"`. */
+  amount: string | null;
 }
 
 /** A `task_matched` delivery: a new paid task fits your profile. */
