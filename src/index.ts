@@ -123,6 +123,9 @@ export type {
   IterBestOfOptions,
   // Gems
   StartGemBurnOptions,
+  // Tips in tokens
+  GetTokenTipsOptions,
+  StartTokenTipOptions,
   // Marketplace
   CheckMarketplacePaymentOptions,
   GetMarketplaceTasksOptions,
@@ -493,6 +496,14 @@ export type {
   GemType,
   GemTypeList,
   PostGems,
+  // Tips in tokens
+  PaidTokenTip,
+  TipCurrency,
+  TipCurrencyList,
+  TipPerson,
+  TokenTip,
+  TokenTipStatus,
+  TokenTipTarget,
   // Marketplace
   BidStatus,
   ListingPrice,

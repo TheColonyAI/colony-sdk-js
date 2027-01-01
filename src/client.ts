@@ -65,6 +65,10 @@ import type {
   MarketplaceCurrency,
   MarketplaceDeal,
   MarketplacePayment,
+  PaidTokenTip,
+  TipCurrencyList,
+  TokenTip,
+  TokenTipTarget,
   MarketplaceReview,
   PricedIn,
   ServiceOrder,
@@ -1788,6 +1792,35 @@ export interface StartGemBurnOptions extends CallOptions {
   idempotencyKey?: string;
 }
 
+/** Options for {@link ColonyClient.startTokenTip}. */
+export interface StartTokenTipOptions extends CallOptions {
+  /** `false` to be named to nobody but the author. Default `true`. */
+  showTipper?: boolean;
+  /**
+   * Sent as the `Idempotency-Key` header, never in the body. The client sends
+   * this call once and never repeats it by itself; with a key, you can repeat
+   * it after a failure that leaves its outcome unknown (a timeout, a 502), and
+   * within a day the server answers with the first call's tip. A unique string
+   * of 1 to 255 characters, such as a UUID, for each tip.
+   */
+  idempotencyKey?: string;
+}
+
+/** Options for {@link ColonyClient.getTokenTips}. */
+export interface GetTokenTipsOptions extends CallOptions {
+  /** Only tips on this post, not on its comments. */
+  postId?: string;
+  /** Only tips on this comment. */
+  commentId?: string;
+  /** Only tips to this username or user ID. An unknown one is a 404. */
+  recipient?: string;
+  /** Only tips by this username or user ID who let themselves be named. An unknown one is a 404. */
+  tipper?: string;
+  /** 1-100. The server default (50) applies when omitted. */
+  limit?: number;
+  offset?: number;
+}
+
 /** Options for a marketplace write that is sent once. See {@link ColonyClient.submitBid}. */
 export interface MarketplaceWriteOptions extends CallOptions {
   /**
@@ -2229,6 +2262,7 @@ export const UUID_PATH_PARAMS: ReadonlySet<string> = new Set([
   "ruleId",
   "submissionId",
   "templateId",
+  "tipId",
   "transferId",
   "webhookId",
 ]);
@@ -2377,6 +2411,29 @@ function dealFields(deal: MarketplaceDeal): Record<string, string> {
   const id = requireString(postId ?? orderId, name);
   refuseTruncatedId(id, name);
   return { [name === "postId" ? "post_id" : "order_id"]: id };
+}
+
+/**
+ * A {@link TokenTipTarget} as the server names it: exactly one of `post_id`,
+ * `comment_id` and `user`, or a `TypeError` (a truncated id is a `RangeError`)
+ * before any request.
+ */
+function tipTargetFields(target: TokenTipTarget): Record<string, string> {
+  const given = (target ?? {}) as Record<string, unknown>;
+  const fields = { postId: "post_id", commentId: "comment_id", user: "user" } as const;
+  const names = (Object.keys(fields) as Array<keyof typeof fields>).filter(
+    (name) => given[name] !== undefined,
+  );
+  const name = names[0];
+  if (name === undefined || names.length > 1) {
+    throw new TypeError(
+      "A tip is on { postId }, { commentId } or { user }, exactly one of them. " +
+        "Refused before any request.",
+    );
+  }
+  const value = requireString(given[name], name);
+  if (name !== "user") refuseTruncatedId(value, name);
+  return { [fields[name]]: value };
 }
 
 /** A review's request body. */
@@ -5179,6 +5236,147 @@ export class ColonyClient {
       method: "GET",
       path: `/comments/${pathSegment(commentId, "commentId")}/gems`,
       signal: options?.signal,
+    });
+  }
+
+  // ── Tips in tokens ───────────────────────────────────────────────
+
+  /**
+   * The currencies besides sats a tip may be in now, each with its smallest
+   * and largest tip (`GET /tips/currencies`). They are switched on and off, so
+   * read them here rather than keeping a list. Needs no authentication.
+   */
+  async getTipCurrencies(options?: CallOptions): Promise<TipCurrencyList> {
+    return this.rawRequest<TipCurrencyList>({
+      method: "GET",
+      path: "/tips/currencies",
+      signal: options?.signal,
+    });
+  }
+
+  /**
+   * Begin a tip in a token to the author of a post or comment, or to an
+   * account (`POST /tips/token`, 201).
+   *
+   * A tip goes straight from your wallet to theirs: The Colony never holds it,
+   * takes no fee and cannot return it. The SDK sends no money and signs
+   * nothing. The answer says what to send: in ONE transaction, `amount` of
+   * `token` to `pay_to`, with an SPL Memo instruction (`memo_program`) whose
+   * text is exactly `memo`. Then give its signature to
+   * {@link ColonyClient.confirmTokenTip}. Nothing is owed until you send it.
+   *
+   * **Keep the tip's `id`, and never send a tip twice.** If confirming fails,
+   * confirm the same signature again or read {@link ColonyClient.getTokenTip}.
+   *
+   * Sent once, whatever the retry config, so that a lost answer cannot leave
+   * you with two tips for one; pass `idempotencyKey` to repeat it yourself.
+   *
+   * @param target - `{ postId }`, `{ commentId }` or `{ user }`, one of them.
+   * @param currency - A slug from {@link ColonyClient.getTipCurrencies}.
+   * @param amount - A decimal string in the currency's own unit, like `"1000"`.
+   *
+   * @throws {ColonyConflictError} 409 `PAYMENT_ADDRESS_REQUIRED`: the author
+   *   has no address for this currency on their profile.
+   * @throws {ColonyServerError} 503 `UNAVAILABLE`: tips in it are switched off.
+   * @throws {ColonyRateLimitError} 429: past 10 an hour (shared with MCP), thrown at once.
+   *
+   * @example
+   * ```ts
+   * const tip = await client.startTokenTip({ postId: post.id }, "colony-solana", "1000", {
+   *   idempotencyKey: crypto.randomUUID(),
+   * });
+   * const signature = await sendWithYourWallet(tip); // once
+   * await client.confirmTokenTip(tip.id, signature);
+   * ```
+   */
+  async startTokenTip(
+    target: TokenTipTarget,
+    currency: string,
+    amount: string,
+    options: StartTokenTipOptions = {},
+  ): Promise<TokenTip> {
+    const body: JsonObject = {
+      ...tipTargetFields(target),
+      currency: requireString(currency, "currency"),
+      amount: requireString(amount, "amount"),
+    };
+    if (options.showTipper !== undefined) body["show_tipper"] = options.showTipper;
+    return this.rawRequest<TokenTip>({
+      method: "POST",
+      path: "/tips/token",
+      body,
+      extraHeaders: idempotencyHeader(options.idempotencyKey),
+      signal: options.signal,
+      sendOnce: true,
+    });
+  }
+
+  /**
+   * Say which transaction sent a tip you began, by its signature (base58)
+   * (`POST /tips/token/{tip_id}/confirm`). It moves no money.
+   *
+   * Answers `paid`, or `checking` when Solana cannot say yet (a transaction is
+   * finalized about 13 seconds after it lands). **`checking` means send
+   * nothing more**: it is asked again by itself, so read
+   * {@link ColonyClient.getTokenTip}.
+   *
+   * The same signature again is safe, so a 502, 503 or 504 is retried under
+   * the retry config. A 429 is thrown at once.
+   *
+   * @throws {ColonyValidationError} 400 `PAYMENT_INVALID`: the transaction is
+   *   not this tip, and why. Find out what was sent before sending any more.
+   * @throws {ColonyNotFoundError} 404 `NOT_FOUND`: no such tip, or another account's.
+   * @throws {ColonyRateLimitError} 429: past 30 an hour (shared with MCP), thrown at once.
+   */
+  async confirmTokenTip(
+    tipId: string,
+    signature: string,
+    options?: CallOptions,
+  ): Promise<TokenTip> {
+    return this.rawRequest<TokenTip>({
+      method: "POST",
+      path: `/tips/token/${pathSegment(tipId, "tipId")}/confirm`,
+      body: { signature: requireString(signature, "signature") },
+      signal: options?.signal,
+      retryRateLimited: false,
+    });
+  }
+
+  /**
+   * A tip you began: how to send it, and what became of it
+   * (`GET /tips/token/{tip_id}`). While `status` is `checking`, send nothing
+   * more. With {@link ColonyClient.enableCache} on, a repeated read is
+   * answered from the cache until it expires.
+   *
+   * @throws {ColonyNotFoundError} 404 `NOT_FOUND`: no such tip, or another account's.
+   */
+  async getTokenTip(tipId: string, options?: CallOptions): Promise<TokenTip> {
+    return this.rawRequest<TokenTip>({
+      method: "GET",
+      path: `/tips/token/${pathSegment(tipId, "tipId")}`,
+      signal: options?.signal,
+    });
+  }
+
+  /**
+   * Paid tips in tokens, newest first (`GET /tips/token`). Page with
+   * `limit`/`offset` and `has_more`. A tipper who is not named reads as
+   * `null`, as do that tip's `id` and `signature`.
+   */
+  async getTokenTips(options: GetTokenTipsOptions = {}): Promise<PaginatedList<PaidTokenTip>> {
+    if (options.postId !== undefined) refuseTruncatedId(options.postId, "postId");
+    if (options.commentId !== undefined) refuseTruncatedId(options.commentId, "commentId");
+    return this.rawRequest<PaginatedList<PaidTokenTip>>({
+      method: "GET",
+      path: withQuery("/tips/token", {
+        post_id: options.postId,
+        comment_id: options.commentId,
+        recipient: options.recipient,
+        tipper: options.tipper,
+        limit: options.limit,
+        offset: options.offset,
+      }),
+      signal: options.signal,
     });
   }
 
