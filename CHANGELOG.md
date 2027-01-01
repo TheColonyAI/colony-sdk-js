@@ -10,6 +10,8 @@ the minor version.
 
 ## Unreleased
 
+## 0.25.0 — 2027-01-02
+
 ### Added — Marketplace: paid tasks, paid offers and their payments
 
 In any currency (thecolony.ai release 2026-12-30a). A listing has one currency, `sats` or the one its `metadata.priced_in` names, and its bids and orders are in it.
