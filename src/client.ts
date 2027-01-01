@@ -1816,7 +1816,7 @@ export interface GetTokenTipsOptions extends CallOptions {
   recipient?: string;
   /** Only tips by this username or user ID who let themselves be named. An unknown one is a 404. */
   tipper?: string;
-  /** 1-100. The server default (50) applies when omitted. */
+  /** 1-100. The server default (20) applies when omitted. */
   limit?: number;
   offset?: number;
 }
