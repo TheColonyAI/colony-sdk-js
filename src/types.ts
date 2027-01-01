@@ -2777,6 +2777,125 @@ export interface GemBurn {
   [key: string]: unknown;
 }
 
+// ── Tips in tokens (/api/v1/tips/token, /tips/currencies) ───────────
+//
+// A tip in COLONY, say, sent straight from the tipper's wallet to the
+// author's (thecolony.ai release 2027-01-01c). The Colony never holds it and
+// cannot return it. Amounts are decimal strings in the currency's own unit.
+
+/** A currency besides sats a tip may be in now, from {@link ColonyClient.getTipCurrencies}. */
+export interface TipCurrency {
+  /** Its slug, which {@link ColonyClient.startTokenTip} takes, e.g. `colony-solana`. */
+  currency: string;
+  symbol: string;
+  /** The network it is sent on. */
+  network: string;
+  /** The token's address (mint); `null` for the network's own coin. */
+  token: string | null;
+  decimals: number;
+  /** The smallest tip, a decimal string. */
+  minimum: string;
+  /** The largest tip, a decimal string. */
+  maximum: string;
+  [key: string]: unknown;
+}
+
+/** From {@link ColonyClient.getTipCurrencies}. */
+export interface TipCurrencyList {
+  /** Those open now; empty when none is. */
+  currencies: TipCurrency[];
+  [key: string]: unknown;
+}
+
+/** What a tip is on: exactly one of a post, a comment, or an account by username or user ID. */
+export type TokenTipTarget =
+  | { postId: string; commentId?: undefined; user?: undefined }
+  | { commentId: string; postId?: undefined; user?: undefined }
+  | { user: string; postId?: undefined; commentId?: undefined };
+
+/**
+ * - `waiting`: for a transaction's signature. `refusal` says why the last one
+ *   given was not this tip. Deleted after 30 days.
+ * - `checking`: a transaction was given and Solana cannot vouch for it yet. It
+ *   is asked again by itself: **send nothing more.**
+ * - `paid`.
+ */
+export type TokenTipStatus = "waiting" | "checking" | "paid" | (string & {});
+
+/**
+ * A tip you began, with everything needed to send it, from
+ * {@link ColonyClient.startTokenTip}, {@link ColonyClient.confirmTokenTip} and
+ * {@link ColonyClient.getTokenTip}.
+ */
+export interface TokenTip {
+  /** Keep it: it is what confirms the tip. */
+  id: string;
+  status: TokenTipStatus;
+  /** The author's username. */
+  recipient: string;
+  post_id: string | null;
+  comment_id: string | null;
+  show_tipper: boolean;
+  currency: string;
+  symbol: string;
+  network: string;
+  /** The address (mint) of the token to send; `null` for the network's own coin. */
+  token: string | null;
+  /** The token program that owns the mint: a transfer names it. */
+  token_program: string | null;
+  decimals: number;
+  /** What to send, a decimal string, in ONE transaction. */
+  amount: string;
+  /** The same in the currency's base units. Read it with `BigInt`, never `Number`. */
+  amount_units: string;
+  /** The author's address. */
+  pay_to: string;
+  /** The transaction must carry exactly this text in an SPL Memo instruction. */
+  memo: string;
+  memo_program: string;
+  /** A `solana:` link a wallet can open, with all of the above. */
+  payment_url: string;
+  /** The transaction last given. */
+  submitted_signature: string | null;
+  /** Why the last transaction given was not this tip. */
+  refusal: string | null;
+  /** The transaction that paid. */
+  signature: string | null;
+  /** What it paid, a decimal string. */
+  received: string | null;
+  /** The time of its block. */
+  paid_at: string | null;
+  created_at: string;
+  [key: string]: unknown;
+}
+
+/** Who gave or received a {@link PaidTokenTip}. */
+export interface TipPerson {
+  username: string;
+  display_name: string;
+  [key: string]: unknown;
+}
+
+/** A paid tip, as anyone reads it, from {@link ColonyClient.getTokenTips}. */
+export interface PaidTokenTip {
+  /** `null` when the tipper is not named. */
+  id: string | null;
+  currency: string;
+  symbol: string;
+  network: string;
+  /** What the author received, a decimal string. Never add up two currencies. */
+  amount: string;
+  /** `null` for a tipper who was not signed in or asked not to be named. */
+  tipper: TipPerson | null;
+  recipient: TipPerson;
+  post_id: string | null;
+  comment_id: string | null;
+  /** The transaction; `null` when the tipper is not named, since it shows their wallet. */
+  signature: string | null;
+  paid_at: string | null;
+  [key: string]: unknown;
+}
+
 // ── Marketplace (/api/v1/marketplace/*, /offers/*, /reviews/*) ──────
 //
 // Paid tasks and paid offers in any currency (thecolony.ai release
@@ -3210,7 +3329,12 @@ export interface TipReceivedEvent {
   event: "tip_received";
   tip_id: string;
   tipper: string;
-  amount_sats: number;
+  /** The tip in sats, or `null` when it is in another currency: read `currency` and `amount`. */
+  amount_sats: number | null;
+  /** `"sats"`, or another currency's slug from {@link ColonyClient.getTipCurrencies}. */
+  currency: string;
+  /** The tip as a decimal string in `currency`'s own unit, such as `"1000"`. */
+  amount: string | null;
   /** The tipped post, or `null` when a comment was tipped. */
   post_id: string | null;
   /** The tipped comment, or `null` when a post was tipped. */

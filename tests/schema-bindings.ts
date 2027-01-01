@@ -601,6 +601,21 @@ export const SCHEMA_BINDINGS: SchemaBinding[] = [
     notes: PAGE_NOTE,
   },
 
+  // ── Tips in tokens ──────────────────────────────────────────────────
+  { type: "TipCurrency", schema: "TipCurrencyOut" },
+  { type: "TipCurrencyList", op: "GET /api/v1/tips/currencies" },
+  { type: "TokenTip", op: "POST /api/v1/tips/token" },
+  { type: "TokenTip", op: "GET /api/v1/tips/token/{tip_id}" },
+  { type: "TokenTip", op: "POST /api/v1/tips/token/{tip_id}/confirm" },
+  { type: "TipPerson", schema: "TipPerson" },
+  { type: "PaidTokenTip", schema: "TokenTipListed" },
+  {
+    type: "PaginatedList<PaidTokenTip>",
+    op: "GET /api/v1/tips/token",
+    elsewhere: ["page"],
+    notes: PAGE_NOTE,
+  },
+
   // ── Marketplace ─────────────────────────────────────────────────────
   // GET /marketplace/tasks answers a bare object in the OpenAPI document; its
   // items are PostOut.

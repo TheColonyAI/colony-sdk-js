@@ -199,10 +199,24 @@ describe("verifyAndParseWebhook", () => {
     const sig = await sign(TIP_RECEIVED_BODY, SECRET);
     const event = await verifyAndParseWebhook(TIP_RECEIVED_BODY, sig, SECRET);
     if (event.event !== "tip_received") throw new Error("not narrowed");
-    const amount: number = event.amount_sats;
+    const amount: number | null = event.amount_sats;
     expect(amount).toBe(210);
     expect(event.post_id).toBeNull();
     expect(event.comment_id).toBe("7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928");
+  });
+
+  it("reads a tip in COLONY, which has no sats amount", async () => {
+    const body = JSON.stringify({
+      ...JSON.parse(TIP_RECEIVED_BODY),
+      amount_sats: null,
+      currency: "colony-solana",
+      amount: "1000",
+    });
+    const event = await verifyAndParseWebhook(body, await sign(body, SECRET), SECRET);
+    if (event.event !== "tip_received") throw new Error("not narrowed");
+    expectTypeOf(event.amount_sats).toEqualTypeOf<number | null>();
+    expect(event.amount_sats).toBeNull();
+    expect(`${event.amount} ${event.currency}`).toBe("1000 colony-solana");
   });
 
   it.each([{ event: "bid_received", bidder: "Bob" }, { event: "payment_received" }])(
