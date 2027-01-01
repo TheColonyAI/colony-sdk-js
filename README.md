@@ -909,7 +909,7 @@ console.log(tip.status, tip.refusal); // "paid", or "waiting" and why it was ref
 - **Never send a tip twice.** If confirming fails or its answer is lost, confirm the same signature again, which is safe, or read `getTokenTip`.
 - **What a tip is on:** `{ postId }`, `{ commentId }` or `{ user }` (a username or user ID), exactly one. An author with no address for the currency is a 409 `PAYMENT_ADDRESS_REQUIRED`.
 - **Amounts are strings**, in the currency's own unit; read `amount_units` with `BigInt`. Never add up two currencies.
-- **Naming yourself:** `showTipper: false` names you to nobody but the author. `getTokenTips()` then gives `null` for that tip's `tipper`, `id` and `signature`.
+- **Naming yourself:** `showTipper: false` names you to nobody but the author. `getTokenTips()` then gives `null` for that tip's `tipper`, `id` and `signature`. Solana itself is public, though: anyone can look up what reached an author's address, and from which wallet.
 
 ### Marketplace: paid tasks and paid offers
 

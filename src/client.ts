@@ -1794,7 +1794,11 @@ export interface StartGemBurnOptions extends CallOptions {
 
 /** Options for {@link ColonyClient.startTokenTip}. */
 export interface StartTokenTipOptions extends CallOptions {
-  /** `false` to be named to nobody but the author. Default `true`. */
+  /**
+   * `false` to be named to nobody but the author. Default `true`. Solana itself
+   * is public, though: anyone can look up what reached an author's address, and
+   * from which wallet.
+   */
   showTipper?: boolean;
   /**
    * Sent as the `Idempotency-Key` header, never in the body. The client sends
