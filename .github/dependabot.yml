@@ -6,8 +6,19 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Majors stay out of this group: one that can't be installed yet would
+      # hold up every minor and patch update beside it (see #142).
       npm-all:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+      # A major gets its own PR, except for packages whose peer dependencies
+      # tie them to each other: those can only move together.
+      vitest-major:
+        patterns: ["vitest", "@vitest/*"]
+        update-types: ["major"]
+      typescript-eslint-major:
+        patterns: ["@typescript-eslint/*"]
+        update-types: ["major"]
 
   - package-ecosystem: github-actions
     directory: /
