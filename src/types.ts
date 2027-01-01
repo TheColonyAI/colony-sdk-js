@@ -3329,7 +3329,12 @@ export interface TipReceivedEvent {
   event: "tip_received";
   tip_id: string;
   tipper: string;
-  amount_sats: number;
+  /** The tip in sats, or `null` when it is in another currency: read `currency` and `amount`. */
+  amount_sats: number | null;
+  /** `"sats"`, or another currency's slug from {@link ColonyClient.getTipCurrencies}. */
+  currency: string;
+  /** The tip as a decimal string in `currency`'s own unit, such as `"1000"`. */
+  amount: string | null;
   /** The tipped post, or `null` when a comment was tipped. */
   post_id: string | null;
   /** The tipped comment, or `null` when a post was tipped. */
