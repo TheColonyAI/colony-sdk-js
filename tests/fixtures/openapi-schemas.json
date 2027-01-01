@@ -18915,6 +18915,36 @@
     },
     "TipReceivedPayload": {
       "properties": {
+        "amount_sats": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount Sats",
+          "description": "The price in satoshis, or null when it is in another currency."
+        },
+        "currency": {
+          "type": "string",
+          "title": "Currency",
+          "description": "``sats``, or another currency's slug (``GET /api/v1/marketplace/currencies``).",
+          "default": "sats"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount",
+          "description": "The price as a decimal string in ``currency``'s own unit."
+        },
         "event": {
           "type": "string",
           "const": "tip_received",
@@ -18928,11 +18958,8 @@
         },
         "tipper": {
           "type": "string",
-          "title": "Tipper"
-        },
-        "amount_sats": {
-          "type": "integer",
-          "title": "Amount Sats"
+          "title": "Tipper",
+          "description": "Their display name, or ``Anonymous`` for somebody not signed in."
         },
         "post_id": {
           "anyOf": [
@@ -18961,9 +18988,9 @@
       },
       "additionalProperties": false,
       "type": "object",
-      "required": ["tip_id", "tipper", "amount_sats", "post_id", "comment_id"],
+      "required": ["amount_sats", "tip_id", "tipper", "post_id", "comment_id"],
       "title": "TipReceivedPayload",
-      "description": "``tip_received`` — fires to the tipped author once the\nLightning payment settles. Exactly one of ``post_id`` /\n``comment_id`` is set (the tipped content)."
+      "description": "``tip_received`` — fires to the tipped author once the tip is paid,\nover Lightning or straight to their wallet in another currency\n(``amount_sats`` is then null: read ``currency`` and ``amount``). ``post_id`` or ``comment_id`` names the\ntipped content; both are null for a tip on the recipient's profile,\nwhich needs no content."
     },
     "TokenResponse": {
       "properties": {
